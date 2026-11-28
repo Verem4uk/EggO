@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex,nofollow"><title>EggO — проверка оплаты</title>
+  <link rel="stylesheet" href="account.css">
+  <style>body{max-width:650px;margin:90px auto 30px;padding:0 20px;font:17px/1.6 Arial,sans-serif;color:#222;background:#faf8f4}main>button{display:block;padding:14px 22px;margin:20px 0;border:1px solid #333;border-radius:12px;background:white;font:inherit}a{color:#3455a0}</style>
+</head>
+<body>
+  <main>
+    <h1>Проверка покупок EggO</h1>
+    <p><strong>Stripe sandbox. Реальные деньги не списываются.</strong> Используй только тестовые платёжные данные.</p>
+    <ol><li>Войди через Google кнопкой «Мой EggO».</li><li>Выбери покупку. Для уровня можно выбрать номер от 3 до 7.</li><li>После тестовой оплаты вернись сюда и открой «Мой EggO»: там появится доступ и срок.</li></ol>
+    <button type="button" onclick="EggoPayments.show(3)">Выбрать покупку / управлять подпиской</button>
+    <p>Кнопка «Управлять подпиской» позволяет отменить автопродление. Уже оплаченный срок сохраняется.</p>
+    <p><a href="https://docs.stripe.com/testing#cards" target="_blank" rel="noopener noreferrer">Тестовые карты Stripe</a> · <a href="/EggO/">Вернуться в игру</a></p>
+    <p>Это отдельная страница проверки сервера. Для входа и покупок внутри самой игры потребуется новая сборка WebGL.</p>
+  </main>
+  <button id="eggo-account-button" type="button">Мой EggO</button>
+  <dialog id="eggo-account-dialog" aria-labelledby="eggo-account-title" aria-describedby="eggo-account-description">
+    <h2 id="eggo-account-title">Твой EggO</h2><p id="eggo-account-description"></p>
+    <p id="eggo-account-status" role="status"></p><p id="eggo-account-access"></p><p id="eggo-account-error" role="alert"></p>
+    <button id="eggo-sign-in" type="button">Продолжить с Google</button>
+    <button id="eggo-account-retry" type="button" hidden>Повторить</button>
+    <button id="eggo-sign-out" type="button" hidden>Выйти</button>
+    <button id="eggo-account-close" type="button">Закрыть</button>
+  </dialog>
+  <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-auth-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-firestore-compat.js"></script>
+  <script>window.EGGO_PAYMENTS_CONFIG={enabled:true,environment:"sandbox"};</script>
+  <script src="firebase-config.js"></script><script src="account-store.js"></script><script src="firebase-backend.js"></script>
+  <script src="account-ui.js"></script><script src="payments.js"></script>
+  <script>EggoAccount.setLanguage(2);</script>
+</body>
+</html>

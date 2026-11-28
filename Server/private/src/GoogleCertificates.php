@@ -25,7 +25,7 @@ final class GoogleCertificates
                 CURLOPT_FOLLOWLOCATION => false,
                 CURLOPT_CONNECTTIMEOUT => 5,
                 CURLOPT_TIMEOUT => 10,
-                CURLOPT_PROTOCOLS_STR => 'https',
+                CURLOPT_PROTOCOLS => CURLPROTO_HTTPS,
                 CURLOPT_SSL_VERIFYPEER => true,
                 CURLOPT_SSL_VERIFYHOST => 2,
                 CURLOPT_HEADERFUNCTION => static function ($handle, string $line) use (&$maxAge): int {

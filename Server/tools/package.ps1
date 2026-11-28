@@ -1,3 +1,4 @@
+param([switch]$NoArchive)
 $ErrorActionPreference = 'Stop'
 $paymentServerRoot = [IO.Path]::GetFullPath((Join-Path $PSScriptRoot '..'))
 $paymentRepositoryRoot = Split-Path -Parent $paymentServerRoot
@@ -15,7 +16,10 @@ Copy-Item -LiteralPath (Join-Path $paymentRepositoryRoot 'Firebase/stripe-produc
 Get-ChildItem -LiteralPath (Join-Path $paymentServerRoot 'public') -Force | ForEach-Object {
     Copy-Item -LiteralPath $_.FullName -Destination $paymentPublic -Recurse
 }
+foreach ($paymentAsset in @('firebase-config.js', 'account-store.js', 'firebase-backend.js', 'account-ui.js', 'account.css', 'payments.js')) {
+    Copy-Item -LiteralPath (Join-Path $paymentRepositoryRoot ('Assets/WebGLTemplates/EggOAccount/' + $paymentAsset)) -Destination $paymentPublic
+}
 if (Test-Path -LiteralPath (Join-Path $paymentPrivate 'config.php')) { throw 'Unexpected private configuration in package.' }
 Copy-Item -LiteralPath (Join-Path $paymentServerRoot 'README.md') -Destination $paymentOutput
-Compress-Archive -LiteralPath $paymentOutput -DestinationPath ($paymentOutput + '.zip')
-Write-Output ($paymentOutput + '.zip')
+if (!$NoArchive) { Compress-Archive -LiteralPath $paymentOutput -DestinationPath ($paymentOutput + '.zip') }
+Write-Output $paymentOutput

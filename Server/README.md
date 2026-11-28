@@ -1,14 +1,16 @@
 # EggO payment backend — OVH, PHP 8.5, Stripe sandbox
 
-This is the first server step: **create an authenticated Stripe Checkout**.
-The production site is not changed. No Cloud Functions, Blaze plan, paid extra
-hosting, service-account credential or database migration is required by this
-step. The owner confirmed OVH was upgraded to PHP 8.5 / Stable64.
+Authenticated Checkout, signed Stripe webhooks and Firestore purchase/access
+records run on the existing OVH PHP 8.5 / Stable64 hosting. No Firebase Cloud
+Functions, Blaze plan or extra paid hosting is used. Server OAuth uses the private
+Firebase service-account JSON; this credential must never enter www or Git.
 
 The code refuses live Stripe keys and live products/prices. Creating or returning
 from Checkout does not record a purchase and does not grant game access.
-**Do not publish this as a complete paid product yet.** Webhooks, fulfillment,
-subscription lifecycle/duplicate protection and the real payment screen follow.
+This remains **sandbox-only**, not a live commercial launch. The old public Unity
+build is unchanged. A separate `/EggO/api/sandbox.html` page exercises Google
+login and the new purchases. Source WebGL code opens the HTML purchase dialog;
+its final appearance and a new game build are separate work with the owner.
 
 ## What is implemented
 
@@ -24,8 +26,33 @@ subscription lifecycle/duplicate protection and the real payment screen follow.
 - File locks, request limits and idempotent retries. Exact pending parameters
   are persisted before Stripe is called, including expiry, to handle lost replies.
 - Private pending records and certificate cache. These are not paid purchases.
-- Test return page that makes no payment-success claim and sends no purchase
-  analytics event. Existing Coffee pages and Unity screens are not altered.
+- Signed webhooks with five-minute signature tolerance; independently verified
+  current Stripe objects and locally bound orders prevent stale deliveries or
+  metadata-only payment claims. Events for other apps/projects are ignored.
+- Atomic Firestore purchase/access/event writes with optimistic concurrency and
+  durable duplicate protection. One refunded grant cannot revoke another valid
+  grant. Clients can read only their own records and cannot write purchases.
+- Subscription access comes from paid invoices and their periods, not merely
+  subscription status. Successful renewals extend access; failed ones grant no
+  extra time. Canceling renewal preserves the paid period; immediate cancellation
+  caps it at Stripe's ended_at. Full refunds/open disputes remove affected grants;
+  partial refunds retain access. No additional grace period is configured.
+- Authenticated Stripe billing portal, duplicate-subscription and already-owned
+  access guards. An existing open checkout blocks a different new purchase until
+  completed/expired; this small initial flow needs a resume/switch UI before launch.
+- Test return page makes no payment-success claim and sends no purchase analytics
+  event. Only verified server events write paid access.
+
+Firestore uses `eggoSandboxUsers/{uid}/purchases/{hash}` and
+`eggoSandboxUsers/{uid}/entitlements/current`; receipts are server-only in
+`eggoSandboxEvents`. These never grant `eggoUsers` live access. The sandbox page
+sets `EGGO_PAYMENTS_CONFIG={enabled:true,environment:'sandbox'}`; other game builds
+default to purchases disabled and the existing live profile namespace.
+
+The local files `Firebase/firestore.current.rules` and `Firebase/firestore.rules`
+record the owner-provided baseline and the merged/published rules. Reviews retain
+their previous create/read permissions. Rules deployment checks for unexpected
+changes first and records the previous release for rollback.
 
 The installed libraries are locked by Composer. Google's verification guidance:
 https://firebase.google.com/docs/auth/admin/verify-id-tokens
@@ -43,6 +70,7 @@ The absolute home directory below is illustrative:
     eggo/
       bootstrap.php
       config.php                  create from config.example.php on the server
+      firebase-service-account.json   PRIVATE, mode 600
       stripe-products.sandbox.json
       src/
       vendor/
@@ -137,15 +165,32 @@ disabled config from the empty example. It changes no hosting-root settings,
 existing WebGL build or Health++ files. This is an initial sandbox deployment,
 not a general-purpose atomic updater for an active production payment system.
 
-## Next implementation step
+## Verification and launch follow-up
 
-Add signature-verified, idempotent Stripe webhooks, Firestore REST access using
-a private service account, isolated sandbox purchase/access records, lifecycle
-handling for refunds/renewals/cancellation, duplicate subscription protection,
-access-aware Checkout guards and customer portal. Sandbox events must never
-grant live access. Decide renewal/grace/refund behavior and a paid game that
-finishes after its 24-hour entitlement expires before enabling live purchases.
-Then connect the new payment screen and remove donation-success pageview logic.
+`Tests/Payments/fulfillment.php` checks signatures, duplicates, out-of-order
+delivery, refunds, periods and ownership without external payments.
+`Server/tools/test-stripe-checkout.php` creates/expires all three real sandbox
+Checkouts. Current Stripe API requires `allowed_payment_method_types`.
+`test-stripe-subscription.php` creates a test-card subscription, verifies cancel
+at period end and refunds, then cancels it. `test-firestore-ledger.php` checks
+actual atomic database writes on an isolated fixture UID. `test-hosted-payments.php`
+exercises a temporary Auth identity, hosted Checkout, paid subscription webhooks,
+owner reads, security denials, billing portal and refund revocation; it deletes
+the temporary Auth identity and cancels the subscription. It pays through Stripe's
+test PaymentMethod API because Checkout card entry itself requires a browser.
 
-Transient files need a retention/cleanup policy before a public launch; this
-first step targets supervised sandbox testing only.
+Use `Update-Sandbox.ps1` with the exact previous package for subsequent updates.
+It verifies prior markers/preimages and all changed bytes, preserves config unless
+explicitly configured, and touches only EggO API/private files. PHP OPcache on OVH
+can briefly retain old code after upload; allow revalidation before judging a test.
+
+Before live launch: agree on final Unity/payment UI with the owner, configure a
+separate live catalogue/keys/webhook/ledger namespace, connect verified purchase
+analytics, test browser return/cancellation and deploy a new WebGL build. Existing
+legacy donor tokens need an explicit UID mapping before any migration. Review
+what happens to a session already in progress when its 24-hour access expires.
+
+Pending-order/customer JSON files are server binding evidence, not user access
+tokens. KEEP AND BACK UP these records: future subscription/refund events depend
+on their order binding. Certificate/token/rate caches can be recreated. Implement
+retention for audit records/caches and quota monitoring before a public launch.

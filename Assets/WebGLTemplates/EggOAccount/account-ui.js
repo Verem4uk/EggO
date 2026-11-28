@@ -110,7 +110,11 @@
     hasAccess: level => store ? store.hasAccess(level) : level === 1,
     saveProgress: level => store ? store.saveProgress(level) : Promise.resolve(false),
     requestRegistration: function () { requestedRegistration = true; open(); },
-    setLanguage: function (index) { language = ["en", "pl", "ru"][index] || "en"; render(); }
+    setLanguage: function (index) {
+      language = ["en", "pl", "ru"][index] || "en";
+      if (window.EggoPayments) window.EggoPayments.setLanguage(index);
+      render();
+    }
   };
   button.addEventListener("click", open);
   close.addEventListener("click", () => dismiss(true));
@@ -148,10 +152,15 @@
 
   try {
     const app = firebase.initializeApp(window.EGGO_FIREBASE_CONFIG);
-    const backend = EggoFirebaseBackend.createBackend(firebase, app);
+    const backend = EggoFirebaseBackend.createBackend(firebase, app, window.EGGO_PAYMENTS_CONFIG || {});
     // No sign-in credentials are stored by our code; Firebase manages Auth.
     let storage;
     try { storage = window.localStorage; } catch (_) { storage = { getItem: () => null, setItem: () => {} }; }
+    if ((window.EGGO_PAYMENTS_CONFIG || {}).environment === "sandbox") {
+      const baseStorage = storage;
+      storage = { getItem: key => baseStorage.getItem("eggo.sandbox." + key),
+        setItem: (key, value) => baseStorage.setItem("eggo.sandbox." + key, value) };
+    }
     store = EggoAccountStore.createStore(backend, storage);
     store.subscribe(function (state) {
       lastState = state;

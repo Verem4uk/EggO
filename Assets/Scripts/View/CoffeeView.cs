@@ -12,7 +12,6 @@ public class CoffeeView : MonoBehaviour
     [SerializeField] 
     private Question Ask;
 
-    private static string StripePaymentLink = "https://donate.stripe.com/dRm9AT4uffKkfu83EB6g800";
     private static string NoCoffeeLink = "https://verlema.life/EggO/NoVirtualCoffee/";
 
     private void OnEnable()
@@ -25,9 +24,9 @@ public class CoffeeView : MonoBehaviour
         Analytics.StartPurchase(Saver.LastPastLevel);
 
 #if UNITY_WEBGL && !UNITY_EDITOR
-        WebGLBridge.Open(StripePaymentLink);
+        WebGLBridge.ShowPayments(Mathf.Clamp(Saver.LastPastLevel + 1, 3, 7));
 #else
-        Application.OpenURL(StripePaymentLink);
+        Debug.Log("Purchases are available in the EggOAccount WebGL build.");
 #endif    
 
         Close();

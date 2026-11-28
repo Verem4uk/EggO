@@ -4,7 +4,7 @@ const fs = require("node:fs");
 const vm = require("node:vm");
 const path = require("node:path");
 
-function setup(initial) {
+function setup(initial, options = {}) {
   const writes = [];
   let record = initial;
   let progressCallback, accessCallback;
@@ -19,7 +19,7 @@ function setup(initial) {
     }
   };
   const db = {
-    collection(name) { assert.equal(name, "eggoUsers"); return { doc: uid => { assert.equal(uid, "alice"); return ref; } }; },
+    collection(name) { assert.equal(name, options.environment === "sandbox" ? "eggoSandboxUsers" : "eggoUsers"); return { doc: uid => { assert.equal(uid, "alice"); return ref; } }; },
     runTransaction: async callback => callback({
       get: async () => ({ exists: !!record, data: () => record }),
       set(target, value) { assert.equal(target, ref); record = value; writes.push(value); },
@@ -30,11 +30,20 @@ function setup(initial) {
   vm.createContext(context);
   vm.runInContext(fs.readFileSync(path.join(__dirname, "../../Assets/WebGLTemplates/EggOAccount/firebase-backend.js"), "utf8"), context);
   const firebase = { firestore: { FieldValue: { serverTimestamp: () => "SERVER_TIME" } } };
-  const backend = context.EggoFirebaseBackend.createBackend(firebase, { auth: () => ({}), firestore: () => db });
+  const backend = context.EggoFirebaseBackend.createBackend(firebase, { auth: () => ({}), firestore: () => db }, options);
   return { backend, writes, getRecord: () => record,
     sendAccess: data => accessCallback({ exists: !!data, data: () => data }),
     sendProgress: data => progressCallback({ exists: !!data, data: () => data }) };
 }
+
+test("sandbox reads and progress writes are isolated from live profiles", async () => {
+  const app = setup(undefined, { environment: "sandbox" });
+  assert.equal(await app.backend.ensureProfile("alice", 7), 1);
+  let access;
+  app.backend.watchAccess("alice", value => { access = value; }, assert.fail);
+  app.sendAccess(null);
+  assert.equal(access.permanent, false);
+});
 
 test("new profile cannot import paid progress and uses server timestamps", async () => {
   const app = setup();

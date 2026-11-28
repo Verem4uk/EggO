@@ -1,6 +1,6 @@
 #requires -Version 7.0
 [CmdletBinding()]
-param()
+param([switch]$Enabled)
 
 $ErrorActionPreference = 'Stop'
 $client = [Net.Http.HttpClient]::new()
@@ -9,10 +9,12 @@ try {
     $response = $client.GetAsync('https://verlema.life/EggO/api/checkout.php').GetAwaiter().GetResult()
     try {
         $body = $response.Content.ReadAsStringAsync().GetAwaiter().GetResult() | ConvertFrom-Json
-        if ([int]$response.StatusCode -ne 503 -or $body.error -cne 'checkout_not_enabled') {
+        $expectedStatus = if ($Enabled) { 403 } else { 503 }
+        $expectedError = if ($Enabled) { 'origin_not_allowed' } else { 'checkout_not_enabled' }
+        if ([int]$response.StatusCode -ne $expectedStatus -or $body.error -cne $expectedError) {
             throw 'The endpoint did not return the expected disabled-sandbox state.'
         }
-        Write-Output 'PASS: PHP entrypoint loads private application, libraries and configuration; Checkout is disabled.'
+        Write-Output ('PASS: PHP entrypoint configuration and HTTP boundary verified; sandbox Checkout enabled: ' + [bool]$Enabled)
     } finally { $response.Dispose() }
 
     $response = $client.GetAsync('https://verlema.life/EggO/api/checkout-return.html').GetAwaiter().GetResult()

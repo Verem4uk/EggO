@@ -10,6 +10,7 @@ final class Checkout
         private readonly array $config,
         private readonly StripeGateway $stripe,
         private readonly JsonFiles $files,
+        private readonly ?\Closure $guard = null,
     ) {
         if (($catalogue['environment'] ?? '') !== 'sandbox' || ($catalogue['currency'] ?? '') !== 'pln') {
             throw new Problem(503, 'sandbox_catalogue_required');
@@ -24,6 +25,11 @@ final class Checkout
     }
 
     public function create(string $uid, array $input): array
+    {
+        return $this->files->locked('buyer-' . hash('sha256', $uid), fn() => $this->createLocked($uid, $input));
+    }
+
+    private function createLocked(string $uid, array $input): array
     {
         if ($uid === '' || strlen($uid) > 128) { throw new Problem(401, 'invalid_identity'); }
         if (array_diff(array_keys($input), ['offer', 'level', 'requestId', 'locale'])) { throw new Problem(422, 'unknown_fields'); }
@@ -61,6 +67,7 @@ final class Checkout
                 $this->files->write($customerKey, ['id' => $id]);
                 return $id;
             });
+            if ($this->guard !== null) { ($this->guard)($uid, $offer, $level, $customerId); }
             $metadata = ['firebase_uid' => $uid, 'firebase_project' => $this->config['firebaseProjectId'],
                 'environment' => 'sandbox', 'offer' => $offer, 'order_id' => $orderId];
             if ($level !== null) {
@@ -78,7 +85,7 @@ final class Checkout
                 'success_url' => $this->config['successUrl'],
                 'cancel_url' => $this->config['cancelUrl'],
                 'expires_at' => $expiresAt,
-                'payment_method_types' => ['card'],
+                'allowed_payment_method_types' => ['card'],
                 'allow_promotion_codes' => false,
                 'adaptive_pricing' => ['enabled' => false],
                 'automatic_tax' => ['enabled' => false],

@@ -1,11 +1,12 @@
 (function (root) {
   "use strict";
 
-  function createBackend(firebase, app) {
+  function createBackend(firebase, app, options = {}) {
     const auth = app.auth();
     const db = app.firestore();
     const timestamp = () => firebase.firestore.FieldValue.serverTimestamp();
-    const profile = uid => db.collection("eggoUsers").doc(uid);
+    const collection = options.environment === "sandbox" ? "eggoSandboxUsers" : "eggoUsers";
+    const profile = uid => db.collection(collection).doc(uid);
     const normalLevel = value => Number.isInteger(value) && value >= 0 && value <= 7 ? value : 0;
     const millis = value => value && typeof value.toMillis === "function" ? value.toMillis() : 0;
 

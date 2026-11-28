@@ -37,6 +37,10 @@ mergeInto(LibraryManager.library, {
         if (window.EggoAccount) void window.EggoAccount.saveProgress(level);
     },
 
+    ShowEggoPayments: function(level) {
+        if (window.EggoPayments) window.EggoPayments.show(level);
+    },
+
     SetEggoAccountLanguage: function(index) {
         if (window.EggoAccount) window.EggoAccount.setLanguage(index);
     }

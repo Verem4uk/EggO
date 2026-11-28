@@ -1,0 +1,156 @@
+<?php
+declare(strict_types=1);
+namespace EggO\Payments;
+
+use Stripe\StripeClient;
+
+/** Always retrieve current Stripe state: webhook delivery order is not authoritative. */
+final class StripePurchases
+{
+    private readonly StripeClient $stripe;
+    public function __construct(#[\SensitiveParameter] string $key, private readonly string $project,
+        private readonly JsonFiles $files)
+    {
+        if (!preg_match('/^(sk|rk)_test_[A-Za-z0-9]+$/D', $key)) { throw new Problem(503, 'sandbox_key_required'); }
+        $this->stripe = new StripeClient($key);
+    }
+    private static function id(mixed $value): string { return is_array($value) ? ($value['id'] ?? '') : (is_string($value) ? $value : ''); }
+    public function identity(array $event): ?array
+    {
+        $type = $event['type'];
+        $object = $event['data']['object'];
+        if (str_starts_with($type, 'checkout.session.')) {
+            $session = $this->stripe->checkout->sessions->retrieve($object['id'])->toArray();
+            if (($session['mode'] ?? '') === 'subscription' && self::id($session['subscription'] ?? null)) {
+                return ['kind' => 'subscription', 'id' => self::id($session['subscription'])];
+            }
+            return ['kind' => 'checkout', 'id' => $object['id']];
+        }
+        if (str_starts_with($type, 'customer.subscription.')) {
+            return ['kind' => 'subscription', 'id' => $object['id']];
+        }
+        if (str_starts_with($type, 'invoice.')) {
+            $invoice = $this->stripe->invoices->retrieve($object['id'])->toArray();
+            $id = self::id($invoice['parent']['subscription_details']['subscription'] ?? $invoice['subscription'] ?? null);
+            return $id ? ['kind' => 'subscription', 'id' => $id] : null;
+        }
+        if ($type === 'charge.refunded' || str_starts_with($type, 'charge.dispute.')) {
+            $chargeId = $type === 'charge.refunded' ? $object['id'] : self::id($object['charge'] ?? null);
+            $charge = $this->stripe->charges->retrieve($chargeId)->toArray();
+            $intentId = self::id($charge['payment_intent'] ?? null);
+            if (!$intentId) { return null; }
+            $payments = $this->stripe->invoicePayments->all(['payment' => ['type' => 'payment_intent', 'payment_intent' => $intentId], 'limit' => 1]);
+            if (count($payments->data)) {
+                $invoice = $this->stripe->invoices->retrieve(self::id($payments->data[0]->toArray()['invoice']))->toArray();
+                $id = self::id($invoice['parent']['subscription_details']['subscription'] ?? $invoice['subscription'] ?? null);
+                return $id ? ['kind' => 'subscription', 'id' => $id] : null;
+            }
+            $sessions = $this->stripe->checkout->sessions->all(['payment_intent' => $intentId, 'limit' => 1]);
+            return count($sessions->data) ? ['kind' => 'checkout', 'id' => $sessions->data[0]->id] : null;
+        }
+        return null;
+    }
+    private function binding(array $object, string $offer): ?array
+    {
+        $meta = $object['metadata'] ?? [];
+        // Other products (including Health++) in this Stripe account are ignored.
+        if (($meta['firebase_project'] ?? '') !== $this->project || ($meta['environment'] ?? '') !== 'sandbox' ||
+            ($meta['offer'] ?? '') !== $offer) { return null; }
+        $orderId = $meta['order_id'] ?? '';
+        if (!preg_match('/^[a-f0-9]{64}$/D', $orderId)) { throw new Problem(422, 'invalid_order_binding'); }
+        $order = $this->files->read('checkout-' . $orderId);
+        if (!$order || $order['uid'] !== ($meta['firebase_uid'] ?? '') || $order['offer'] !== $offer ||
+            ($object['livemode'] ?? null) !== false || self::id($object['customer'] ?? null) !== $order['parameters']['customer']) {
+            throw new Problem(422, 'invalid_order_binding');
+        }
+        return $order;
+    }
+    private function healthyCharge(array $charge): bool
+    {
+        if (($charge['livemode'] ?? null) !== false || ($charge['paid'] ?? false) !== true ||
+            ($charge['captured'] ?? false) !== true || ($charge['currency'] ?? '') !== 'pln' ||
+            ($charge['amount_refunded'] ?? 0) >= ($charge['amount'] ?? 0)) { return false; }
+        if (($charge['disputed'] ?? false) === true) {
+            $disputes = $this->stripe->disputes->all(['charge' => $charge['id'], 'limit' => 100]);
+            if (!count($disputes->data)) { return false; }
+            foreach ($disputes->data as $dispute) {
+                if (!in_array($dispute->status, ['won', 'warning_closed'], true)) { return false; }
+            }
+        }
+        return true;
+    }
+    public function snapshot(array $target): ?array
+    {
+        if ($target['kind'] === 'subscription') { return $this->subscription($target['id']); }
+        $session = $this->stripe->checkout->sessions->retrieve($target['id'], ['expand' => ['payment_intent.latest_charge', 'line_items']])->toArray();
+        if (($session['mode'] ?? '') === 'subscription') {
+            return $this->subscription(self::id($session['subscription'] ?? null));
+        }
+        $offer = $session['metadata']['offer'] ?? '';
+        if (!in_array($offer, ['level_24h', 'permanent'], true)) { return null; }
+        $order = $this->binding($session, $offer);
+        if (!$order) { return null; }
+        if (isset($order['response']) && $order['response']['checkoutSessionId'] !== $session['id']) {
+            throw new Problem(422, 'invalid_order_binding');
+        }
+        $expected = $offer === 'level_24h' ? 1000 : 50000;
+        $lines = $session['line_items']['data'] ?? [];
+        if (count($lines) !== 1 || ($session['line_items']['has_more'] ?? true) ||
+            self::id($lines[0]['price'] ?? null) !== $order['priceId'] || ($lines[0]['quantity'] ?? 0) !== 1 ||
+            ($session['amount_total'] ?? 0) !== $expected || ($session['currency'] ?? '') !== 'pln') {
+            throw new Problem(422, 'purchase_amount_mismatch');
+        }
+        $intent = $session['payment_intent'] ?? [];
+        $charge = is_array($intent) ? ($intent['latest_charge'] ?? []) : [];
+        $paid = ($session['payment_status'] ?? '') === 'paid' && ($session['status'] ?? '') === 'complete' &&
+            ($intent['status'] ?? '') === 'succeeded' && is_array($charge) && $this->healthyCharge($charge) &&
+            ($charge['amount'] ?? 0) === $expected;
+        $paidAt = is_array($charge) ? (int)($charge['created'] ?? 0) : 0;
+        return ['uid' => $order['uid'], 'purchaseId' => $session['id'], 'purchase' => [
+            'environment' => 'sandbox', 'offer' => $offer, 'level' => (int)($order['level'] ?? 0),
+            'stripeId' => $session['id'], 'amountMinor' => $expected, 'currency' => 'pln',
+            'paidAt' => $paidAt, 'expiresAt' => $offer === 'level_24h' && $paidAt > 0 ? $paidAt + 86400 : 0,
+            'revoked' => !$paid, 'updatedAt' => time(),
+        ]];
+    }
+    private function subscription(string $id): ?array
+    {
+        $sub = $this->stripe->subscriptions->retrieve($id)->toArray();
+        $order = $this->binding($sub, 'subscription');
+        if (!$order) { return null; }
+        $items = $sub['items']['data'] ?? [];
+        if (count($items) !== 1 || ($items[0]['price']['id'] ?? '') !== $order['priceId'] || ($items[0]['quantity'] ?? 0) !== 1) {
+            throw new Problem(422, 'subscription_product_mismatch');
+        }
+        $paidThrough = 0;
+        // Only still relevant periods are inspected; historical refunds cannot
+        // extend current access. No latest-invoice assumption on failed renewal.
+        foreach ($this->stripe->invoices->all(['subscription' => $id, 'status' => 'paid', 'limit' => 100])->autoPagingIterator() as $resource) {
+            $invoice = $resource->toArray();
+            if (($invoice['livemode'] ?? null) !== false || ($invoice['amount_paid'] ?? 0) !== 5000 ||
+                ($invoice['currency'] ?? '') !== 'pln' || !empty($invoice['paid_out_of_band']) || ($invoice['lines']['has_more'] ?? true)) { continue; }
+            $lines = $invoice['lines']['data'] ?? [];
+            if (count($lines) !== 1) { continue; }
+            $line = $lines[0];
+            $price = self::id($line['pricing']['price_details']['price'] ?? $line['price'] ?? null);
+            $end = (int)($line['period']['end'] ?? 0);
+            if ($price !== $order['priceId'] || ($line['quantity'] ?? 0) !== 1 || $end <= time()) { continue; }
+            $valid = false;
+            foreach ($this->stripe->invoicePayments->all(['invoice' => $invoice['id'], 'status' => 'paid', 'limit' => 100])->autoPagingIterator() as $payment) {
+                $p = $payment->toArray();
+                if (($p['amount_paid'] ?? 0) !== 5000 || ($p['payment']['type'] ?? '') !== 'payment_intent') { continue; }
+                $intent = $this->stripe->paymentIntents->retrieve(self::id($p['payment']['payment_intent']), ['expand' => ['latest_charge']])->toArray();
+                if (($intent['status'] ?? '') === 'succeeded' && is_array($intent['latest_charge'] ?? null) &&
+                    $this->healthyCharge($intent['latest_charge'])) { $valid = true; }
+            }
+            if ($valid) { $paidThrough = max($paidThrough, $end); }
+        }
+        if (!empty($sub['ended_at'])) { $paidThrough = min($paidThrough, (int)$sub['ended_at']); }
+        $revoked = !in_array($sub['status'] ?? '', ['active', 'past_due', 'canceled', 'unpaid'], true) || !empty($sub['pause_collection']);
+        return ['uid' => $order['uid'], 'purchaseId' => $id, 'purchase' => [
+            'environment' => 'sandbox', 'offer' => 'subscription', 'level' => 0, 'stripeId' => $id,
+            'amountMinor' => 5000, 'currency' => 'pln', 'expiresAt' => $paidThrough, 'revoked' => $revoked,
+            'status' => $sub['status'], 'cancelAtPeriodEnd' => (bool)($sub['cancel_at_period_end'] ?? false), 'updatedAt' => time(),
+        ]];
+    }
+}

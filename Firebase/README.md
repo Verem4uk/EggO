@@ -1,10 +1,11 @@
-# EggO accounts — first implementation step
+# EggO accounts and sandbox purchases
 
-This change implements Google sign-in and the highest completed level. It
-does not replace the donation screen with a checkout. `Server/` now contains
-the separate first PHP step for creating sandbox Checkouts; fulfillment is not
-implemented yet.
-Nothing in Firebase or the live website has been deployed by this change.
+Google sign-in and highest completed level use Firestore. `Server/` implements
+authenticated sandbox Checkout, signed webhooks, purchase/access records,
+subscription renewal/cancellation/refunds and the billing portal on OVH.
+Merged Firestore rules and the sandbox backend are deployed. The existing public
+Unity build has not been replaced. Use `/EggO/api/sandbox.html` for server testing;
+final in-game payment presentation and a new build remain separate work.
 
 ## Agreed product rules
 
@@ -124,20 +125,21 @@ The owner has chosen to keep Firebase on Spark. Do not introduce Cloud
 Functions, a Blaze upgrade or another paid hosting service for payments.
 The payment backend is PHP on the existing OVH hosting account. The owner has
 confirmed PHP 8.5 / Stable64 and checked that the site still opens. Deployment
-directories still need to be confirmed.
+directories are `payment-services/eggo` (private) and `www/EggO/api` (public).
 
-The PHP backend will verify Firebase identity for Checkout requests, validate
+The PHP backend verifies Firebase identity for Checkout requests, validates
 the server-side product catalogue, and receive signature-verified Stripe
-webhooks. It will write purchases/access through the Firestore REST API using
+webhooks. It writes purchases/access through the Firestore REST API using
 a server-only Google service account with appropriate IAM permissions. Private
 credentials must live outside every site's public document root. Client
 Firestore rules must continue to deny purchase/entitlement writes.
 
-`Server/` implements authenticated sandbox Checkout creation and includes
-locked Stripe/JWT dependencies; nothing has been deployed and the webhook is
-not implemented yet. Confirm cURL/mbstring/OpenSSL availability and the private
-storage location on OVH. Keep sandbox fulfillment isolated from live accounts'
-paid access, and preserve existing website/token links until migration is tested.
+`Server/` includes locked Stripe/JWT dependencies. Sandbox fulfillment writes only
+`eggoSandboxUsers/{uid}/purchases` and `entitlements/current`; event receipts live
+in server-only `eggoSandboxEvents`. The test page selects this namespace explicitly.
+Live `eggoUsers` access is not granted by sandbox payments. Preserve legacy token
+records until their owners are explicitly mapped to Firebase UIDs. See the server
+README for verification scripts, deployment and remaining live-launch work.
 
 ## Progress synchronization
 

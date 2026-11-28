@@ -84,6 +84,8 @@ try {
         check($parameters['metadata']['firebase_project'] === 'eggo-dfbed', 'Missing project');
         check($parameters['metadata']['offer'] === $offer, 'Wrong offer');
         check($parameters['line_items'][0]['quantity'] === 1, 'Wrong quantity');
+        check(($parameters['allowed_payment_method_types'] ?? []) === ['card'] && !isset($parameters['payment_method_types']),
+            'Use the current Stripe API payment-method parameter');
         check($parameters['mode'] === ($offer === 'subscription' ? 'subscription' : 'payment'), 'Wrong Checkout mode');
         $nested = $offer === 'subscription' ? 'subscription_data' : 'payment_intent_data';
         check($parameters[$nested]['metadata'] === $parameters['metadata'], 'Payment lifecycle lost identity');

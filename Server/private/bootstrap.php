@@ -10,13 +10,15 @@ use EggO\Payments\StripeApi;
 
 require __DIR__ . '/vendor/autoload.php';
 
-return static function (): array {
+return static function (string $purpose = 'checkout'): array {
     if (PHP_VERSION_ID < 80500 || !extension_loaded('curl') || !extension_loaded('mbstring') || !extension_loaded('openssl')) {
         throw new Problem(503, 'php_requirements_not_met');
     }
     if (!is_file(__DIR__ . '/config.php')) { throw new Problem(503, 'payment_configuration_required'); }
     $config = require __DIR__ . '/config.php';
-    if (!is_array($config) || ($config['checkoutEnabled'] ?? false) !== true) { throw new Problem(503, 'checkout_not_enabled'); }
+    if (!is_array($config)) { throw new Problem(503, 'invalid_configuration'); }
+    if ($purpose === 'webhook' && ($config['webhookEnabled'] ?? false) !== true) { throw new Problem(503, 'webhook_not_enabled'); }
+    if ($purpose !== 'webhook' && ($config['checkoutEnabled'] ?? false) !== true) { throw new Problem(503, 'checkout_not_enabled'); }
     if (!is_string($config['firebaseProjectId'] ?? null) ||
         !preg_match('/^[a-z][a-z0-9-]{4,62}$/D', $config['firebaseProjectId']) ||
         !is_array($config['allowedOrigins'] ?? null) || !$config['allowedOrigins']) {
@@ -32,10 +34,21 @@ return static function (): array {
     $catalogue = json_decode($catalogueContents, true, 32, JSON_THROW_ON_ERROR);
     $files = new JsonFiles($data);
     $certificates = new GoogleCertificates($files);
+    $accountPath = realpath($config['firebaseServiceAccountPath'] ?? __DIR__ . '/firebase-service-account.json');
+    if (!$accountPath || !str_starts_with(str_replace('\\', '/', $accountPath), str_replace('\\', '/', $root) . '/')) {
+        throw new Problem(503, 'private_service_account_required');
+    }
+    $ledger = new \EggO\Payments\FirestoreLedger($config['firebaseProjectId'],
+        new \EggO\Payments\GoogleAccessToken($accountPath, $config['firebaseProjectId'], $files));
+    $purchases = new \EggO\Payments\StripePurchases($config['stripeSecretKey'], $config['firebaseProjectId'], $files);
+    $billing = new \EggO\Payments\Billing($config, $files, $ledger);
     return [
         'config' => $config,
         'files' => $files,
         'identity' => new FirebaseTokens($config['firebaseProjectId'], $certificates->forKey(...)),
-        'checkout' => new Checkout($catalogue, $config, new StripeApi($config['stripeSecretKey']), $files),
+        'ledger' => $ledger,
+        'billing' => $billing,
+        'webhook' => new \EggO\Payments\Webhook($files, $ledger, $purchases->identity(...), $purchases->snapshot(...)),
+        'checkout' => new Checkout($catalogue, $config, new StripeApi($config['stripeSecretKey']), $files, $billing->guard(...)),
     ];
 };

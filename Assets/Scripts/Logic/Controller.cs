@@ -159,7 +159,11 @@ public class Controller : MonoBehaviour
 #endif
         if (!canPlay)
         {
+#if UNITY_WEBGL && !UNITY_EDITOR
+            WebGLBridge.ShowPayments(levelIndex);
+#else
             GoToCoffeeScreen();
+#endif
             return;
         }
 
