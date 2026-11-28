@@ -1,0 +1,24 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex,nofollow">
+  <title>EggO — Stripe sandbox</title>
+  <style>body{font:18px/1.6 Arial,sans-serif;max-width:560px;margin:12vh auto;padding:24px;color:#222}a{color:inherit}</style>
+</head>
+<body>
+  <h1>EggO · Sandbox</h1>
+  <p id="message">You have returned from Stripe.</p>
+  <p id="notice">This is a test checkout. This page does not confirm payment or unlock levels.</p>
+  <a id="back" href="../">Back to EggO</a>
+  <script>
+    const language = (navigator.language || 'en').slice(0,2);
+    const text = {
+      ru: ['Ты вернулся из Stripe.', 'Это тестовая оплата. Эта страница не подтверждает платёж и не открывает уровни.', 'Вернуться в EggO'],
+      pl: ['Powrót ze Stripe.', 'To płatność testowa. Ta strona nie potwierdza płatności ani nie odblokowuje poziomów.', 'Wróć do EggO']
+    }[language];
+    if (text) ['message', 'notice', 'back'].forEach((id, i) => document.getElementById(id).textContent = text[i]);
+  </script>
+</body>
+</html>

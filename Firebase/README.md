@@ -1,13 +1,15 @@
 # EggO accounts — first implementation step
 
-This change implements Google sign-in and the highest completed level. It does
-not create Stripe payments or replace the donation screen with a checkout.
+This change implements Google sign-in and the highest completed level. It
+does not replace the donation screen with a checkout. `Server/` now contains
+the separate first PHP step for creating sandbox Checkouts; fulfillment is not
+implemented yet.
 Nothing in Firebase or the live website has been deployed by this change.
 
 ## Agreed product rules
 
 - Level 1: guest access. Level 2: signed-in users, free.
-- PLN 20: access to one selected level for **24 hours from confirmed payment**,
+- PLN 10: access to one selected level for **24 hours from confirmed payment**,
   including unlimited restarts. No card-sequence persistence.
 - PLN 50/month: subscription to all seven levels.
 - PLN 500: permanent access to all seven levels.
@@ -78,7 +80,7 @@ token-based access is not silently imported into another account.
 kind: level_24h | subscription | permanent
 level: 3..7 (level_24h only)
 status: paid | refunded | ...
-amountMinor: integer (e.g. 2000 groszy)
+amountMinor: integer (e.g. 1000 groszy for the level pass)
 currency: pln
 stripeCheckoutSessionId / stripePaymentIntentId / stripeSubscriptionId
 paidAt / expiresAt: timestamps where applicable
@@ -99,6 +101,43 @@ Stripe fulfillment and purchase creation remain unimplemented in this step.
 Entitlements are UI gating, not DRM: publicly shipped Unity content cannot be
 made confidential by disabling a button. Any future paid server endpoint must
 validate identity and access server-side as well.
+
+## Stripe sandbox catalogue
+
+`stripe-products.sandbox.json` records the sandbox product IDs supplied by the
+owner, together with the agreed PLN prices and durations. It contains no secret
+keys and is used by the new server Checkout implementation. The IDs have not been queried against
+Stripe; their existence, environment and price settings still need validation.
+
+The future payment backend must retrieve each product's `default_price`, verify
+the product/price are active and `livemode == false`, check currency, amount and
+one-time/monthly billing against this catalogue, and use the validated Price ID
+to create Checkout. Never silently pick another price or accept an arbitrary
+price/amount from the browser. The selected level is separate from the product:
+one shared level-pass product covers levels 3–7, bound to the requested level
+and authenticated user by the backend. Do not use this sandbox catalogue in live
+checkout. Test fulfillment must not grant production paid access.
+
+## Payment backend decision: existing OVH hosting, no Blaze
+
+The owner has chosen to keep Firebase on Spark. Do not introduce Cloud
+Functions, a Blaze upgrade or another paid hosting service for payments.
+The payment backend is PHP on the existing OVH hosting account. The owner has
+confirmed PHP 8.5 / Stable64 and checked that the site still opens. Deployment
+directories still need to be confirmed.
+
+The PHP backend will verify Firebase identity for Checkout requests, validate
+the server-side product catalogue, and receive signature-verified Stripe
+webhooks. It will write purchases/access through the Firestore REST API using
+a server-only Google service account with appropriate IAM permissions. Private
+credentials must live outside every site's public document root. Client
+Firestore rules must continue to deny purchase/entitlement writes.
+
+`Server/` implements authenticated sandbox Checkout creation and includes
+locked Stripe/JWT dependencies; nothing has been deployed and the webhook is
+not implemented yet. Confirm cURL/mbstring/OpenSSL availability and the private
+storage location on OVH. Keep sandbox fulfillment isolated from live accounts'
+paid access, and preserve existing website/token links until migration is tested.
 
 ## Progress synchronization
 

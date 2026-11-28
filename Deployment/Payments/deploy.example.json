@@ -1,0 +1,12 @@
+{
+  "Host": "ssh.cluster121.hosting.ovh.net",
+  "Port": 22,
+  "CredentialHost": "ftp.cluster121.hosting.ovh.net",
+  "CredentialPort": 21,
+  "SshHostKey": "SHA256:6053kGsbCzj0rOIpNAz9SNbToAfBc/rUoX/LlnG1AhY",
+  "HostingRoot": "www",
+  "HostingUrl": "https://verlema.life/",
+  "GameRoot": "www/EggO",
+  "PublicRoot": "www/EggO/api",
+  "PrivateRoot": "payment-services/eggo"
+}

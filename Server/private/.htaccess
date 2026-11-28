@@ -1,0 +1,2 @@
+# Defense in depth only. This directory belongs OUTSIDE the public web root.
+Require all denied

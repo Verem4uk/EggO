@@ -1,0 +1,20 @@
+{
+  "name": "verlema/eggo-payments",
+  "description": "EggO sandbox Checkout backend for the existing OVH PHP hosting",
+  "type": "project",
+  "license": "proprietary",
+  "require": {
+    "php": "^8.5",
+    "ext-curl": "*",
+    "ext-mbstring": "*",
+    "ext-openssl": "*",
+    "stripe/stripe-php": "^23.1",
+    "firebase/php-jwt": "^7.2"
+  },
+  "autoload": { "psr-4": { "EggO\\Payments\\": "src/" } },
+  "config": {
+    "allow-plugins": false,
+    "sort-packages": true,
+    "platform": { "php": "8.5.0" }
+  }
+}

@@ -70,3 +70,12 @@ crashlytics-build.properties
 # Temporary auto-generated Android Assets
 /[Aa]ssets/[Ss]treamingAssets/aa.meta
 /[Aa]ssets/[Ss]treamingAssets/aa/*
+
+# OVH payment backend: local tools, installed libraries and private runtime data.
+/Server/.tools/
+/Server/dist/
+/Server/private/vendor/
+/Server/private/config.php
+/Server/private/var/
+/Server/private/*service-account*.json
+/Deployment/**/deploy.local.json

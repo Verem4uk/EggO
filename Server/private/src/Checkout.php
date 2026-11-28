@@ -1,0 +1,137 @@
+<?php
+declare(strict_types=1);
+
+namespace EggO\Payments;
+
+final class Checkout
+{
+    public function __construct(
+        private readonly array $catalogue,
+        private readonly array $config,
+        private readonly StripeGateway $stripe,
+        private readonly JsonFiles $files,
+    ) {
+        if (($catalogue['environment'] ?? '') !== 'sandbox' || ($catalogue['currency'] ?? '') !== 'pln') {
+            throw new Problem(503, 'sandbox_catalogue_required');
+        }
+        foreach (['successUrl', 'cancelUrl'] as $key) {
+            $url = $config[$key] ?? '';
+            if (parse_url($url, PHP_URL_SCHEME) !== 'https' || !parse_url($url, PHP_URL_HOST) ||
+                parse_url($url, PHP_URL_USER) !== null || str_contains($url, '#')) {
+                throw new Problem(503, 'invalid_return_url');
+            }
+        }
+    }
+
+    public function create(string $uid, array $input): array
+    {
+        if ($uid === '' || strlen($uid) > 128) { throw new Problem(401, 'invalid_identity'); }
+        if (array_diff(array_keys($input), ['offer', 'level', 'requestId', 'locale'])) { throw new Problem(422, 'unknown_fields'); }
+        $offer = $input['offer'] ?? null;
+        $requestId = $input['requestId'] ?? null;
+        if (!is_string($offer) || !isset($this->catalogue['offers'][$offer])) { throw new Problem(422, 'invalid_offer'); }
+        if (!is_string($requestId) || !preg_match('/^[a-zA-Z0-9_-]{16,100}$/D', $requestId)) { throw new Problem(422, 'invalid_request_id'); }
+        $selected = $this->catalogue['offers'][$offer];
+        $level = $input['level'] ?? null;
+        if ($offer === 'level_24h') {
+            if (!is_int($level) || !in_array($level, $selected['allowedLevels'], true)) { throw new Problem(422, 'invalid_level'); }
+        } elseif ($level !== null) { throw new Problem(422, 'unexpected_level'); }
+        $locale = $input['locale'] ?? 'auto';
+        if (!in_array($locale, ['auto', 'en', 'pl', 'ru'], true)) { throw new Problem(422, 'invalid_locale'); }
+
+        $orderId = hash('sha256', $this->config['firebaseProjectId'] . ':sandbox:' . $uid . ':' . $requestId);
+        $key = 'checkout-' . $orderId;
+        return $this->files->locked($key, function () use ($key, $orderId, $uid, $offer, $level, $selected, $locale): array {
+            $existing = $this->files->read($key);
+            if ($existing !== null) {
+                if ($existing['offer'] !== $offer || $existing['level'] !== $level || $existing['locale'] !== $locale) {
+                    throw new Problem(409, 'request_id_reused');
+                }
+                if ($existing['expiresAt'] <= time()) { throw new Problem(409, 'checkout_expired'); }
+                if (isset($existing['response'])) { return $existing['response']; }
+                $parameters = $existing['parameters'];
+                $priceId = $existing['priceId'];
+            } else {
+            $priceId = $this->validatedPrice($selected);
+            $customerKey = 'customer-' . hash('sha256', $this->config['firebaseProjectId'] . ':sandbox:' . $uid);
+            $customerId = $this->files->locked($customerKey, function () use ($customerKey, $uid): string {
+                $customer = $this->files->read($customerKey);
+                if ($customer !== null) { return $customer['id']; }
+                $id = $this->stripe->createCustomer($uid, $this->config['firebaseProjectId'], $customerKey);
+                $this->files->write($customerKey, ['id' => $id]);
+                return $id;
+            });
+            $metadata = ['firebase_uid' => $uid, 'firebase_project' => $this->config['firebaseProjectId'],
+                'environment' => 'sandbox', 'offer' => $offer, 'order_id' => $orderId];
+            if ($level !== null) {
+                $metadata['level'] = (string)$level;
+                $metadata['access_duration_hours'] = (string)$selected['accessDurationHours'];
+            }
+            $expiresAt = time() + 3600;
+            $parameters = [
+                'mode' => $selected['checkoutMode'],
+                'customer' => $customerId,
+                'client_reference_id' => $uid,
+                'line_items' => [['price' => $priceId, 'quantity' => 1]],
+                'metadata' => $metadata,
+                'locale' => $locale,
+                'success_url' => $this->config['successUrl'],
+                'cancel_url' => $this->config['cancelUrl'],
+                'expires_at' => $expiresAt,
+                'payment_method_types' => ['card'],
+                'allow_promotion_codes' => false,
+                'adaptive_pricing' => ['enabled' => false],
+                'automatic_tax' => ['enabled' => false],
+            ];
+            $parameters[$offer === 'subscription' ? 'subscription_data' : 'payment_intent_data'] = ['metadata' => $metadata];
+            // Persist exact Stripe parameters before making the request. If a
+            // network response is lost, retrying must reuse expires_at as well
+            // as the Stripe idempotency key, rather than changing the request.
+            $existing = ['uid' => $uid, 'offer' => $offer, 'level' => $level, 'locale' => $locale,
+                'priceId' => $priceId, 'expiresAt' => $expiresAt, 'parameters' => $parameters];
+            $this->files->write($key, $existing);
+            }
+            $session = $this->stripe->createSession($parameters, 'checkout-' . $orderId);
+            $url = $session['url'] ?? '';
+            if (($session['livemode'] ?? null) !== false || !is_string($session['id'] ?? null) ||
+                !str_starts_with($session['id'], 'cs_test_') || !is_string($url) ||
+                parse_url($url, PHP_URL_SCHEME) !== 'https' || parse_url($url, PHP_URL_HOST) !== 'checkout.stripe.com' ||
+                parse_url($url, PHP_URL_USER) !== null || !is_int($session['expires_at'] ?? null)) {
+                throw new Problem(502, 'invalid_stripe_response');
+            }
+            $response = ['checkoutUrl' => $url, 'checkoutSessionId' => $session['id'], 'environment' => 'sandbox'];
+            // This is a pending checkout, NOT a purchase or proof of payment.
+            $existing['expiresAt'] = $session['expires_at'];
+            $existing['response'] = $response;
+            $this->files->write($key, $existing);
+            return $response;
+        });
+    }
+
+    private function validatedPrice(array $expected): string
+    {
+        $product = $this->stripe->product($expected['productId']);
+        $price = $product['default_price'] ?? null;
+        if (($product['id'] ?? '') !== $expected['productId'] || ($product['active'] ?? false) !== true ||
+            ($product['livemode'] ?? null) !== false || !is_array($price) ||
+            !is_string($price['id'] ?? null) || !str_starts_with($price['id'], 'price_') ||
+            ($price['product'] ?? '') !== $expected['productId'] || ($price['active'] ?? false) !== true ||
+            ($price['livemode'] ?? null) !== false || ($price['currency'] ?? '') !== 'pln' ||
+            ($price['unit_amount'] ?? null) !== $expected['amountMinor']) {
+            throw new Problem(503, 'catalogue_mismatch');
+        }
+        if ($expected['checkoutMode'] === 'subscription') {
+            if (($price['type'] ?? '') !== 'recurring' || ($price['recurring']['interval'] ?? '') !== 'month' ||
+                ($price['recurring']['interval_count'] ?? null) !== 1 ||
+                ($price['recurring']['usage_type'] ?? '') !== 'licensed') {
+                throw new Problem(503, 'catalogue_mismatch');
+            }
+        } elseif (($price['type'] ?? '') !== 'one_time' || ($price['recurring'] ?? null) !== null) {
+            throw new Problem(503, 'catalogue_mismatch');
+        }
+        if (($price['billing_scheme'] ?? '') !== 'per_unit' || ($price['transform_quantity'] ?? null) !== null) {
+            throw new Problem(503, 'catalogue_mismatch');
+        }
+        return $price['id'];
+    }
+}
