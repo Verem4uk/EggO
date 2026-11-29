@@ -83,6 +83,11 @@ try {
         check($parameters['metadata']['firebase_uid'] === 'alice', 'Missing owner metadata');
         check($parameters['metadata']['firebase_project'] === 'eggo-dfbed', 'Missing project');
         check($parameters['metadata']['offer'] === $offer, 'Wrong offer');
+        foreach (['success_url', 'cancel_url'] as $returnKey) {
+            parse_str(parse_url($parameters[$returnKey], PHP_URL_QUERY), $returnQuery);
+            check(($returnQuery['eggo_order'] ?? '') === $parameters['metadata']['order_id'] &&
+                ($returnQuery['eggo_lang'] ?? '') === 'ru', 'Return lost its order or game language');
+        }
         check($parameters['line_items'][0]['quantity'] === 1, 'Wrong quantity');
         check(($parameters['allowed_payment_method_types'] ?? []) === ['card'] && !isset($parameters['payment_method_types']),
             'Use the current Stripe API payment-method parameter');

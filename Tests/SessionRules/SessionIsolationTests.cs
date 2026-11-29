@@ -19,6 +19,17 @@ internal sealed class RecordingEffects : ISessionEffects
     public void Finish(int level, int duration) { Finishes++; Level = level; Duration = duration; }
 }
 
+internal sealed class LifecycleEffects : ISessionEffects, ISessionLifecycleEffects
+{
+    public int Results, Abandons, LegacyFinishes;
+    public SessionResult Result;
+    public void Start(int level) { }
+    public void SaveProgress(int level) { }
+    public void Finish(int level, int duration) { LegacyFinishes++; }
+    public void FinishResult(SessionResult result, int duration) { Result = result; Results++; }
+    public void Abandon(int level, int duration) { Abandons++; }
+}
+
 internal static class SessionIsolationTests
 {
     public static void Run()
@@ -98,5 +109,16 @@ internal static class SessionIsolationTests
         disposed.Dispose();
         while (Program.Next(abandoned) != null) { }
         Program.Check(effects.Saves == 0 && effects.Finishes == 0, "Disposed coordinator applied a stale result");
+
+        var lifecycle = new LifecycleEffects();
+        var finishedSession = new Session(factory.Create(new AssetLoader().LoadLevels()[0], 1));
+        using (var coordinator = new SessionCoordinator(finishedSession, new SessionImages(new ImmediateImageLoader()), lifecycle, () => 10))
+            while (Program.Next(finishedSession) != null) { }
+        Program.Check(lifecycle.Results == 1 && lifecycle.Result.LevelCompleted && lifecycle.Abandons == 0 && lifecycle.LegacyFinishes == 0,
+            "Analytics did not distinguish actual completion from legacy finish");
+        lifecycle = new LifecycleEffects();
+        var leaving = new SessionCoordinator(new Session(firstPlan), new SessionImages(new ImmediateImageLoader()), lifecycle, () => 10);
+        leaving.Dispose(); leaving.Dispose();
+        Program.Check(lifecycle.Abandons == 1 && lifecycle.Results == 0, "Abandonment was lost or double counted");
     }
 }

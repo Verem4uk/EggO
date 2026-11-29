@@ -1,21 +1,24 @@
 (function () {
   "use strict";
   const copy = {
-    en: { account: "My EggO", title: "Your EggO", invitation: "Sign in to open level 2 for free and save your completed levels across devices.",
+    en: { account: "My EggO", title: "Your EggO", greeting: "Let's get to know each other",
+      invitation: "Great, the first level is behind us! Now sign in with Google so I can save your progress and we can continue our adventure through the subconscious.",
       signIn: "Continue with Google", signOut: "Sign out", close: "Close", loading: "Loading your account…", progress: "Completed levels: ",
       saved: "Progress saved", syncing: "Progress has not synced yet. Keep this browser's data until it is saved.",
       retry: "Try again", error: "Could not load or save your account. Check your connection and try again.",
       loginError: "Sign-in did not finish. Allow the Google sign-in window and try again.", unavailable: "Sign-in is not available. You can still play level 1.",
       noAccess: "No paid access yet", permanent: "Permanent access", subscription: "Full access until ", dayPass: "Level access until ",
       unsavedLogout: "Some progress has not synced. Try again before signing out." },
-    pl: { account: "Moje EggO", title: "Twoje EggO", invitation: "Zaloguj się, aby bezpłatnie otworzyć poziom 2 i zapisywać ukończone poziomy na różnych urządzeniach.",
+    pl: { account: "Moje EggO", title: "Twoje EggO", greeting: "Poznajmy się bliżej",
+      invitation: "Świetnie, pierwszy poziom już za nami! Teraz zaloguj się przez Google, abym mógł zapisywać Twoje postępy i żebyśmy mogli kontynuować naszą przygodę w podświadomości.",
       signIn: "Kontynuuj z Google", signOut: "Wyloguj się", close: "Zamknij", loading: "Wczytywanie konta…", progress: "Ukończone poziomy: ",
       saved: "Postęp zapisany", syncing: "Postęp nie został jeszcze zsynchronizowany. Zachowaj dane tej przeglądarki do czasu zapisu.",
       retry: "Spróbuj ponownie", error: "Nie udało się wczytać lub zapisać konta. Sprawdź połączenie i spróbuj ponownie.",
       loginError: "Logowanie nie zostało zakończone. Zezwól na okno logowania Google i spróbuj ponownie.", unavailable: "Logowanie jest niedostępne. Nadal możesz grać na poziomie 1.",
       noAccess: "Brak płatnego dostępu", permanent: "Stały dostęp", subscription: "Pełny dostęp do ", dayPass: "Dostęp do poziomu do ",
       unsavedLogout: "Część postępu nie została zsynchronizowana. Spróbuj ponownie przed wylogowaniem." },
-    ru: { account: "Мой EggO", title: "Твой EggO", invitation: "Войди, чтобы открыть второй уровень бесплатно и сохранять пройденные уровни между устройствами.",
+    ru: { account: "Мой EggO", title: "Твой EggO", greeting: "Давай познакомимся поближе",
+      invitation: "Отлично, первый уровень позади! Теперь нужно зайти через Google, чтобы я мог сохранять твой прогресс и мы смогли продолжить наше приключение по подсознанию.",
       signIn: "Продолжить с Google", signOut: "Выйти", close: "Закрыть", loading: "Загружаем аккаунт…", progress: "Пройдено уровней: ",
       saved: "Прогресс сохранён", syncing: "Прогресс ещё не синхронизирован. Не очищай данные этого браузера до сохранения.",
       retry: "Повторить", error: "Не удалось загрузить или сохранить аккаунт. Проверь соединение и попробуй снова.",
@@ -27,6 +30,7 @@
   let unity;
   let receiver;
   let store;
+  const observers = new Set();
   let requestedRegistration = false;
   let busy = false;
   let signInError = "";
@@ -36,6 +40,7 @@
   const button = document.getElementById("eggo-account-button");
   const dialog = document.getElementById("eggo-account-dialog");
   const title = document.getElementById("eggo-account-title");
+  const character = document.getElementById("eggo-account-character");
   const description = document.getElementById("eggo-account-description");
   const status = document.getElementById("eggo-account-status");
   const access = document.getElementById("eggo-account-access");
@@ -44,6 +49,7 @@
   const signOut = document.getElementById("eggo-sign-out");
   const retry = document.getElementById("eggo-account-retry");
   const close = document.getElementById("eggo-account-close");
+  const track = (name, fields) => { try { if (window.EggoAnalytics) window.EggoAnalytics.track(name, fields); } catch (_) {} };
 
   function notify() {
     if (!unity || !receiver) return;
@@ -51,10 +57,23 @@
       ready: lastState.ready, uid: lastState.uid, completedLevel: lastState.completedLevel
     }));
   }
+  function notifyModal() {
+    const paymentOpen = window.EggoPayments && window.EggoPayments.isOpen && window.EggoPayments.isOpen();
+    const resultOpen = window.EggoCheckoutReturn && window.EggoCheckoutReturn.isOpen();
+    if (unity && receiver) unity.SendMessage(receiver, "SetAccountModalOpen", dialog.open || paymentOpen || resultOpen ? "1" : "0");
+  }
+  function cancelPendingRegistration() {
+    if (requestedRegistration) track("registration_close", { entry_point: "level_gate" });
+    if (requestedRegistration && unity && receiver) unity.SendMessage(receiver, "CancelAccountRegistration");
+    requestedRegistration = false;
+  }
   function render() {
     const t = text();
     button.textContent = t.account;
-    title.textContent = t.title;
+    title.textContent = lastState.uid ? t.title : t.greeting;
+    dialog.dataset.mode = lastState.uid ? "account" : "guest";
+    dialog.lang = language;
+    if (character) character.hidden = !!lastState.uid;
     description.textContent = lastState.uid ? lastState.name : t.invitation;
     status.textContent = !store ? t.unavailable : !lastState.ready ? t.loading : !lastState.uid ? "" :
       t.progress + lastState.completedLevel + "/7. " + (lastState.syncing ? t.syncing : t.saved);
@@ -89,43 +108,73 @@
     if (!dialog.open) {
       previousFocus = document.activeElement;
       dialog.showModal();
+      if (requestedRegistration) track("registration_view", { entry_point: "level_gate" });
     }
+    notifyModal();
     render();
   }
   function dismiss(cancelRegistration) {
-    dialog.close();
-    if (cancelRegistration && requestedRegistration && unity && receiver) {
-      unity.SendMessage(receiver, "CancelAccountRegistration");
-    }
+    if (cancelRegistration) cancelPendingRegistration();
     requestedRegistration = false;
+    dialog.close();
+    notifyModal();
     if (previousFocus) previousFocus.focus();
   }
 
   // The bridge exists even if a CDN is blocked: guest play remains available,
   // while paid access and registration fail closed.
   window.EggoAccount = {
-    attachUnity: function (instance) { unity = instance; notify(); },
-    registerUnity: function (objectName) { receiver = objectName; notify(); },
+    attachUnity: function (instance) { unity = instance; notify(); notifyModal(); },
+    registerUnity: function (objectName) { receiver = objectName; notify(); notifyModal(); },
     getState: () => lastState,
+    subscribe: function (fn) { observers.add(fn); fn(lastState); return () => observers.delete(fn); },
+    returnToRoadMap: function () {
+      if (!unity || !receiver) return false;
+      unity.SendMessage(receiver, "ContinueAfterCheckout");
+      return true;
+    },
+    getLanguage: () => language,
+    syncModal: notifyModal,
     hasAccess: level => store ? store.hasAccess(level) : level === 1,
     saveProgress: level => store ? store.saveProgress(level) : Promise.resolve(false),
     requestRegistration: function () { requestedRegistration = true; open(); },
     setLanguage: function (index) {
+      const previous = language;
       language = ["en", "pl", "ru"][index] || "en";
+      if (window.EggoAnalytics) {
+        window.EggoAnalytics.setLanguage(index);
+        if (previous !== language) track("language_change");
+      }
+      if (window.EggoAnalyticsConsent) window.EggoAnalyticsConsent.setLanguage(index);
       if (window.EggoPayments) window.EggoPayments.setLanguage(index);
+      if (window.EggoCheckoutReturn) window.EggoCheckoutReturn.setLanguage(index);
       render();
     }
   };
   button.addEventListener("click", open);
   close.addEventListener("click", () => dismiss(true));
   dialog.addEventListener("cancel", event => { event.preventDefault(); dismiss(true); });
+  dialog.addEventListener("close", () => {
+    // A queued close event from the previous opening must not cancel a new one.
+    if (dialog.open) return;
+    cancelPendingRegistration();
+    notifyModal();
+  });
   signIn.addEventListener("click", async function () {
     if (!store || busy) return;
     busy = true;
     signInError = "";
     render();
-    try { await store.signIn(); }
+    track("login_attempt", { method: "Google", entry_point: requestedRegistration ? "level_gate" : "account" });
+    try {
+      const credential = await store.signIn();
+      track("login", { method: "Google" });
+      if (credential && credential.additionalUserInfo && credential.additionalUserInfo.isNewUser) track("sign_up", { method: "Google" });
+    }
     catch (failure) {
+      const cancelled = failure.code === "auth/popup-closed-by-user" || failure.code === "auth/cancelled-popup-request";
+      track(cancelled ? "login_cancel" : "login_error", { method: "Google", reason: cancelled ? "popup_closed" :
+        failure.code === "auth/popup-blocked" ? "popup_blocked" : failure.code === "auth/network-request-failed" ? "network" : "unknown" });
       if (failure.code !== "auth/popup-closed-by-user" && failure.code !== "auth/cancelled-popup-request") {
         signInError = text().loginError;
         console.error("EggO sign-in failed:", failure.code || "unknown");
@@ -163,17 +212,19 @@
     }
     store = EggoAccountStore.createStore(backend, storage);
     store.subscribe(function (state) {
+      if (state.error && state.error !== lastState.error) track("account_error", { reason: "unavailable" });
+      if (state.uid && state.uid === lastState.uid && state.ready && lastState.ready) {
+        const paid = access => access.permanent === true || Number(access.subscriptionExpiresAt) > Date.now() ||
+          Object.values(access.levelExpiresAt || {}).some(expiry => Number(expiry) > Date.now());
+        if (paid(state.access || {}) && !paid(lastState.access || {})) track("access_granted");
+      }
       lastState = state;
       render();
       notify();
       if (requestedRegistration && state.uid && state.ready) dismiss(false);
+      for (const observer of observers) { try { observer(state); } catch (_) {} }
     });
     store.start();
-    if (firebase.analytics && firebase.analytics.isSupported) {
-      firebase.analytics.isSupported().then(supported => {
-        if (supported) app.analytics();
-      }).catch(() => {});
-    }
   } catch (failure) {
     console.error("EggO account setup failed:", failure.code || failure.name);
     lastState.ready = true;
@@ -181,7 +232,7 @@
   }
   window.sendAnalyticsEvent = function (eventName, level, duration) {
     try {
-      if (window.firebase && firebase.apps.length) firebase.analytics().logEvent(eventName, { level, duration });
+      if (window.EggoAnalytics) window.EggoAnalytics.levelEvent(eventName, level, duration);
     } catch (_) { /* Analytics never gates play or saving. */ }
   };
   render();

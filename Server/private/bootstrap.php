@@ -42,13 +42,21 @@ return static function (string $purpose = 'checkout'): array {
         new \EggO\Payments\GoogleAccessToken($accountPath, $config['firebaseProjectId'], $files));
     $purchases = new \EggO\Payments\StripePurchases($config['stripeSecretKey'], $config['firebaseProjectId'], $files);
     $billing = new \EggO\Payments\Billing($config, $files, $ledger);
+    $stripe = new StripeApi($config['stripeSecretKey']);
+    // Analytics configuration/storage must not be a dependency of Checkout or
+    // access fulfillment. Initialize reporting only AFTER the ledger commit.
+    $reportRevenue = static function (array $record) use ($data): void {
+        $analyticsConfig = is_file(__DIR__ . '/analytics-config.php') ? require __DIR__ . '/analytics-config.php' : ['enabled' => false];
+        (new \EggO\Payments\AnalyticsOutbox($data . '/analytics', $analyticsConfig, 'sandbox'))->record($record);
+    };
     return [
         'config' => $config,
         'files' => $files,
         'identity' => new FirebaseTokens($config['firebaseProjectId'], $certificates->forKey(...)),
         'ledger' => $ledger,
         'billing' => $billing,
-        'webhook' => new \EggO\Payments\Webhook($files, $ledger, $purchases->identity(...), $purchases->snapshot(...)),
-        'checkout' => new Checkout($catalogue, $config, new StripeApi($config['stripeSecretKey']), $files, $billing->guard(...)),
+        'checkoutStatus' => new \EggO\Payments\CheckoutStatus($files, $ledger, $stripe->retrieveSession(...), $stripe->expireSession(...), $purchases->snapshot(...)),
+        'webhook' => new \EggO\Payments\Webhook($files, $ledger, $purchases->identity(...), $purchases->snapshot(...), $reportRevenue),
+        'checkout' => new Checkout($catalogue, $config, $stripe, $files, $billing->guard(...)),
     ];
 };

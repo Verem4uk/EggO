@@ -38,6 +38,9 @@ public static class WebGLBridge
     [DllImport("__Internal")]
     private static extern void ShowEggoPayments(int level);
 
+    [DllImport("__Internal")]
+    private static extern void ShowEggoPurchaseFeedback();
+
     public static void RegisterAccountReceiver(string objectName) => RegisterEggoAccountReceiver(objectName);
     public static bool IsAccountReady() => IsEggoAccountReady() == 1;
     public static bool IsSignedIn() => IsEggoSignedIn() == 1;
@@ -46,6 +49,7 @@ public static class WebGLBridge
     public static void SaveLevel(int level) => SaveEggoLevel(level);
     public static void SetAccountLanguage(int index) => SetEggoAccountLanguage(index);
     public static void ShowPayments(int level) => ShowEggoPayments(level);
+    public static void ShowPurchaseFeedback() => ShowEggoPurchaseFeedback();
 
     public static void Open(string url)
     {
@@ -87,6 +91,7 @@ public static class WebGLBridge
     public static void SaveLevel(int level) { }
     public static void SetAccountLanguage(int index) { }
     public static void ShowPayments(int level) { }
+    public static void ShowPurchaseFeedback() { }
 
 #endif
 }

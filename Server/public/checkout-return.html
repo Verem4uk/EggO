@@ -13,6 +13,16 @@
   <p id="notice">This is a test checkout. This page does not confirm payment or unlock levels.</p>
   <a id="back" href="../">Back to EggO</a>
   <script>
+    // Compatibility for existing Stripe sessions: the game owns the result UI.
+    // These values never grant access; authenticated server verification does.
+    const source = new URLSearchParams(location.search);
+    const target = new URL('/EggO/', location.origin);
+    target.searchParams.set('eggo_checkout', source.get('result') === 'cancelled' ? 'cancelled' : 'returned');
+    for (const key of ['eggo_order', 'eggo_lang', 'session_id']) {
+      if (source.has(key)) target.searchParams.set(key, source.get(key));
+    }
+    document.getElementById('back').href = target.href;
+    location.replace(target.href);
     const language = (navigator.language || 'en').slice(0,2);
     const text = {
       ru: ['Ты вернулся из Stripe.', 'Это тестовая оплата. Эта страница не подтверждает платёж и не открывает уровни.', 'Вернуться в EggO'],

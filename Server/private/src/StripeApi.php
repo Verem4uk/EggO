@@ -38,4 +38,14 @@ final class StripeApi implements StripeGateway
     {
         return $this->client->checkout->sessions->create($parameters, ['idempotency_key' => $idempotencyKey])->toArray();
     }
+
+    public function retrieveSession(string $id): array
+    {
+        return $this->client->checkout->sessions->retrieve($id)->toArray();
+    }
+
+    public function expireSession(string $id): array
+    {
+        return $this->client->checkout->sessions->expire($id)->toArray();
+    }
 }

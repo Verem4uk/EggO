@@ -23,14 +23,115 @@
 #eggo-account-dialog #eggo-sign-in { background: #222; color: #fff; }
 #eggo-account-dialog button:disabled { opacity: .5; cursor: wait; }
 #eggo-account-dialog [hidden] { display: none; }
+#eggo-account-dialog[data-mode="guest"] {
+  padding: 22px 28px 24px; border: 1px solid #e3e0d7; border-radius: 28px;
+  background: #fffefa; color: #292c22; text-align: center;
+  box-shadow: 0 24px 80px rgb(0 0 0 / 24%);
+}
+#eggo-account-character {
+  display: block; width: 250px; max-width: 100%; height: 200px; margin: 0 auto 10px;
+  object-fit: cover; object-position: center 72%; border-radius: 20px;
+}
+#eggo-account-dialog[data-mode="guest"] h2 { font-size: 29px; line-height: 1.15; letter-spacing: -.7px; }
+#eggo-account-dialog[data-mode="guest"] #eggo-account-description { color: #616357; font-size: 15px; line-height: 1.6; }
+#eggo-account-dialog p:empty { display: none; }
+#eggo-account-dialog[data-mode="guest"] button { border-radius: 14px; padding: 13px; }
+#eggo-account-dialog[data-mode="guest"] #eggo-sign-in { background: #292c22; border-color: #292c22; }
+#eggo-account-dialog[data-mode="guest"] #eggo-account-close { border-color: transparent; background: transparent; color: #737567; margin-top: 4px; }
+@media (max-height: 700px) {
+  #eggo-account-character { width: 210px; height: 150px; }
+  #eggo-account-dialog[data-mode="guest"] { padding-top: 14px; padding-bottom: 14px; }
+}
 #eggo-payment-dialog {
-  box-sizing: border-box; width: min(460px, calc(100% - 32px)); max-height: 90dvh;
-  padding: 24px; border: 1px solid #ccc; border-radius: 18px;
-  color: #222; background: #fff; font: 16px/1.5 Arial, sans-serif;
+  box-sizing: border-box; width: min(460px, calc(100% - 28px)); max-height: 94dvh;
+  padding: 20px 24px; border: 1px solid #e3e0d7; border-radius: 28px;
+  color: #292c22; background: #fffefa; font: 15px/1.45 Arial, sans-serif;
+  text-align: center; box-shadow: 0 24px 80px rgb(0 0 0 / 24%); overflow-y: auto;
 }
 #eggo-payment-dialog::backdrop { background: rgb(0 0 0 / 55%); }
-#eggo-payment-dialog button, #eggo-payment-dialog select {
-  box-sizing: border-box; width: 100%; margin: 5px 0; padding: 12px;
-  border: 1px solid #333; border-radius: 8px; background: #fff; color: #222; font: inherit;
+#eggo-payment-character { display: block; width: 190px; height: 145px; margin: 0 auto; object-fit: cover; object-position: center 65%; border-radius: 18px; }
+#eggo-payment-level { margin: 8px 0 6px; color: #81734b; font-size: 12px; letter-spacing: 1.2px; text-transform: uppercase; }
+#eggo-payment-dialog h2 { margin: 0 auto 10px; max-width: 340px; font-size: 28px; line-height: 1.12; letter-spacing: -.7px; }
+#eggo-payment-dialog h2:focus { outline: none; }
+#eggo-payment-introduction { margin: 0 0 16px; color: #707264; font-size: 14px; }
+#eggo-payment-mode { margin: 0 0 12px; color: #82632c; font-size: 12px; }
+#eggo-payment-dialog p:empty { display: none; }
+#eggo-payment-choices { display: grid; gap: 10px; }
+#eggo-payment-dialog button { font: inherit; cursor: pointer; }
+#eggo-payment-choices button {
+  box-sizing: border-box; width: 100%; display: grid; grid-template-columns: 1fr auto; gap: 5px 10px;
+  padding: 15px; border: 1px solid #deded4; border-radius: 16px; background: #fffefa; color: #292c22; text-align: left;
 }
-#eggo-payment-dialog button:disabled { opacity: .5; }
+#eggo-payment-choices button:hover { border-color: #a6986a; background: #f6f3e9; }
+#eggo-payment-choices button:focus-visible { outline: 2px solid #a6986a; outline-offset: 3px; }
+#eggo-payment-choices .eggo-offer-name { font-size: 16px; font-weight: 700; }
+#eggo-payment-choices .eggo-offer-price { font-size: 15px; font-weight: 700; text-align: right; }
+#eggo-payment-choices .eggo-offer-detail { grid-column: 1 / -1; font-size: 12px; line-height: 1.5; color: #737567; }
+#eggo-payment-choices #eggo-buy-subscription { background: #292c22; color: #fffefa; border-color: #292c22; }
+#eggo-payment-choices #eggo-buy-subscription .eggo-offer-detail { color: #d0d2c6; }
+#eggo-payment-note { margin: 14px 0 8px; font-size: 11px; line-height: 1.55; color: #818375; }
+#eggo-payment-status { margin: 10px 0; font-size: 13px; color: #8c4329; }
+#eggo-payment-portal, #eggo-payment-close { border: 0; background: transparent; color: #737567; padding: 8px; }
+#eggo-payment-portal { font-size: 12px !important; text-decoration: underline; }
+#eggo-payment-close { display: block; width: 100%; margin-top: 2px; }
+#eggo-payment-dialog button:disabled { opacity: .5; cursor: default; }
+@media (max-width: 400px) {
+  #eggo-payment-dialog { padding: 16px; }
+  #eggo-payment-choices button { padding: 12px; gap: 4px 8px; }
+  #eggo-payment-choices .eggo-offer-name, #eggo-payment-choices .eggo-offer-price { font-size: 14px; }
+}
+@media (max-height: 740px) { #eggo-payment-character { width: 150px; height: 105px; } }
+#eggo-analytics-consent {
+  position: absolute; z-index: 15; bottom: max(12px, env(safe-area-inset-bottom)); left: 12px;
+  box-sizing: border-box; width: min(370px, calc(100% - 24px)); padding: 18px;
+  border: 1px solid #dcdccf; border-radius: 18px; background: #fffefa; color: #292c22; font: 14px/1.5 Arial,sans-serif;
+  box-shadow: 0 8px 30px rgb(0 0 0 / 18%);
+}
+#eggo-analytics-consent p { margin: 8px 0 12px; }
+#eggo-analytics-consent button { padding: 9px 14px; margin-right: 8px; border: 1px solid #aaa; border-radius: 9px; background: #fffefa; color: #292c22; cursor: pointer; }
+#eggo-analytics-consent button:first-of-type { background: #292c22; color: #fffefa; border-color: #292c22; }
+#eggo-analytics-settings { position: absolute; bottom: max(8px, env(safe-area-inset-bottom)); right: 10px; z-index: 6; border: 0; border-radius: 8px; background: #fffefa; color: #616357; padding: 5px 8px; font: 11px Arial,sans-serif; cursor: pointer; }
+#eggo-analytics-consent[hidden], #eggo-analytics-settings[hidden] { display: none; }
+
+#eggo-result-dialog {
+  box-sizing: border-box; width: min(430px, calc(100% - 28px)); max-height: 92dvh;
+  padding: 22px 28px; border: 1px solid #e3e0d7; border-radius: 28px;
+  background: #fffefa; color: #292c22; font: 15px/1.55 Arial,sans-serif;
+  text-align: center; overflow-y: auto; box-shadow: 0 24px 80px rgb(0 0 0 / 24%);
+}
+#eggo-result-dialog::backdrop { background: rgb(0 0 0 / 55%); }
+#eggo-result-character {
+  display: block; width: 245px; max-width: 100%; height: 210px; margin: 0 auto 4px;
+  object-fit: cover; object-position: center 69%; border-radius: 20px;
+}
+#eggo-result-badge { margin: 10px 0; color: #81734b; font-size: 12px; }
+#eggo-result-dialog[data-feedback="true"] #eggo-result-character { width: 190px; height: 145px; }
+#eggo-result-dialog[data-state="cancelled"] #eggo-result-character { width: 210px; height: 165px; }
+#eggo-result-reasons { display: grid; gap: 4px; margin: 12px 0; }
+#eggo-result-reasons button { margin: 0; padding: 10px 12px; font-size: 14px; }
+#eggo-result-reasons button[aria-pressed="true"] { background: #292c22; color: #fffefa; border-color: #292c22; opacity: 1; }
+#eggo-result-reasons button:disabled { cursor: default; }
+#eggo-result-title { margin: 0 0 14px; font-size: 29px; line-height: 1.15; letter-spacing: -.7px; }
+#eggo-result-title:focus { outline: none; }
+#eggo-result-description { color: #707264; margin: 0 0 18px; }
+#eggo-result-dialog button {
+  width: 100%; border: 1px solid #deded4; border-radius: 14px; padding: 12px 14px;
+  background: #fffefa; color: #292c22; font: inherit; cursor: pointer; margin: 5px 0;
+}
+#eggo-result-dialog #eggo-result-continue, #eggo-result-dialog #eggo-result-login,
+#eggo-result-dialog #eggo-result-retry, #eggo-result-dialog #eggo-result-send { background: #292c22; color: #fffefa; border-color: #292c22; }
+#eggo-result-dialog #eggo-result-feedback, #eggo-result-dialog #eggo-result-back { border-color: transparent; background: transparent; color: #737567; font-size: 13px; padding: 7px; }
+#eggo-result-dialog button:focus-visible, #eggo-result-text:focus-visible { outline: 2px solid #a6986a; outline-offset: 3px; }
+#eggo-result-dialog button:disabled { opacity: .5; cursor: wait; }
+#eggo-result-dialog [hidden] { display: none; }
+#eggo-result-review { margin: 16px 0 0; text-align: left; border-top: 1px solid #e8e5dc; padding-top: 16px; }
+#eggo-result-review label { display: block; font-weight: bold; margin-bottom: 8px; }
+#eggo-result-text { box-sizing: border-box; resize: vertical; width: 100%; border: 1px solid #d6d5cb; border-radius: 12px; padding: 12px; font: 14px/1.5 Arial,sans-serif; color: #292c22; background: #fffefa; }
+#eggo-result-review .eggo-review-privacy { font-size: 11px; color: #818375; line-height: 1.5; margin: 8px 0; }
+#eggo-result-status, #eggo-result-review-status { color: #81734b; font-size: 13px; }
+#eggo-result-dialog p:empty { display: none; }
+@media (max-height: 740px) {
+  #eggo-result-dialog { padding: 16px 22px; }
+  #eggo-result-character { width: 200px; height: 150px; }
+}
+@media (prefers-reduced-motion: reduce) { #eggo-result-dialog { scroll-behavior: auto; } }

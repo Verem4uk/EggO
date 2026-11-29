@@ -28,6 +28,7 @@ public class Controller : MonoBehaviour
     private SessionCoordinator ActiveSession;
     private bool Configured;
     private bool Started;
+    private bool AccountModalOpen;
 
 #if UNITY_WEBGL && !UNITY_EDITOR
     [System.Serializable]
@@ -41,6 +42,23 @@ public class Controller : MonoBehaviour
 
     private string AccountUid = "";
     private int PendingAccountLevel;
+    private bool PendingCheckoutReturn;
+    private bool KeyboardCaptureBeforeModal;
+
+    [UnityEngine.Scripting.Preserve]
+    public void SetAccountModalOpen(string value)
+    {
+        bool open = value == "1";
+        if (open == AccountModalOpen) return;
+        if (open)
+        {
+            KeyboardCaptureBeforeModal = WebGLInput.captureAllKeyboardInput;
+            WebGLInput.captureAllKeyboardInput = false;
+        }
+        else WebGLInput.captureAllKeyboardInput = KeyboardCaptureBeforeModal;
+        AccountModalOpen = open;
+        if (Configured) RefreshScreenInput();
+    }
 
     // Called by the web account bridge; no Auth credentials enter Unity.
     [UnityEngine.Scripting.Preserve]
@@ -68,9 +86,19 @@ public class Controller : MonoBehaviour
     [UnityEngine.Scripting.Preserve]
     public void CancelAccountRegistration() => PendingAccountLevel = 0;
 
+    [UnityEngine.Scripting.Preserve]
+    public void ContinueAfterCheckout() => PendingCheckoutReturn = true;
+
     private void Update()
     {
-        if (PendingAccountLevel == 0 || IsTransitioning ||
+        if (PendingCheckoutReturn && !AccountModalOpen && !IsTransitioning)
+        {
+            PendingCheckoutReturn = false;
+            PendingAccountLevel = 0;
+            if (CurrentScreen == ScreenState.MainMenu) OpenRoadMap();
+            else if (CurrentScreen != ScreenState.RoadMap) BackToMenu();
+        }
+        if (PendingAccountLevel == 0 || AccountModalOpen || IsTransitioning ||
             !WebGLBridge.IsAccountReady() || !WebGLBridge.IsSignedIn()) return;
         if (CurrentScreen != ScreenState.RoadMap)
         {
@@ -144,12 +172,13 @@ public class Controller : MonoBehaviour
     public void PlaySession(int levelIndex)
     {
         Configure();
-        if (IsTransitioning || CurrentScreen != ScreenState.RoadMap ||
+        if (AccountModalOpen || IsTransitioning || CurrentScreen != ScreenState.RoadMap ||
             levelIndex < 1 || levelIndex > Levels.Length) return;
 #if UNITY_WEBGL && !UNITY_EDITOR
         if (levelIndex >= 2 && (!WebGLBridge.IsAccountReady() || !WebGLBridge.IsSignedIn()))
         {
             PendingAccountLevel = levelIndex;
+            WebGLBridge.SetAccountLanguage(Root.GetLanguageIndex());
             WebGLBridge.RequestRegistration();
             return;
         }
@@ -160,6 +189,7 @@ public class Controller : MonoBehaviour
         if (!canPlay)
         {
 #if UNITY_WEBGL && !UNITY_EDITOR
+            WebGLBridge.SetAccountLanguage(Root.GetLanguageIndex());
             WebGLBridge.ShowPayments(levelIndex);
 #else
             GoToCoffeeScreen();
@@ -233,19 +263,25 @@ public class Controller : MonoBehaviour
             if (Transition != sequence) return;
             Transition = null;
             CurrentScreen = destination;
-            if (MenuFade != null) MenuFade.SetInput(destination == ScreenState.MainMenu);
-            if (SessionFade != null) SessionFade.SetInput(destination == ScreenState.Session);
-            if (CoffeeFade != null) CoffeeFade.SetInput(destination == ScreenState.Coffee);
-            if (RoadMap != null) RoadMap.SetInput(destination == ScreenState.RoadMap);
-            SetButtonsInput(destination == ScreenState.RoadMap || destination == ScreenState.Session);
+            RefreshScreenInput();
         }).Play();
     }
 
     private void SetButtonsInput(bool enabled)
     {
         if (SharedButtons == null) return;
-        SharedButtons.interactable = enabled;
-        SharedButtons.blocksRaycasts = enabled;
+        SharedButtons.interactable = enabled && !AccountModalOpen;
+        SharedButtons.blocksRaycasts = enabled && !AccountModalOpen;
+    }
+
+    private void RefreshScreenInput()
+    {
+        bool enabled = !AccountModalOpen && !IsTransitioning;
+        if (MenuFade != null) MenuFade.SetInput(enabled && CurrentScreen == ScreenState.MainMenu);
+        if (SessionFade != null) SessionFade.SetInput(enabled && CurrentScreen == ScreenState.Session);
+        if (CoffeeFade != null) CoffeeFade.SetInput(enabled && CurrentScreen == ScreenState.Coffee);
+        if (RoadMap != null) RoadMap.SetInput(enabled && CurrentScreen == ScreenState.RoadMap);
+        SetButtonsInput(enabled && (CurrentScreen == ScreenState.RoadMap || CurrentScreen == ScreenState.Session));
     }
 
     private void CancelTransition()
@@ -286,6 +322,10 @@ public class Controller : MonoBehaviour
 
     private void OnDisable()
     {
+#if UNITY_WEBGL && !UNITY_EDITOR
+        if (AccountModalOpen) WebGLInput.captureAllKeyboardInput = KeyboardCaptureBeforeModal;
+#endif
+        AccountModalOpen = false;
         CancelTransition();
         if (!Configured) return;
         if (MenuFade != null) MenuFade.SetInput(false);

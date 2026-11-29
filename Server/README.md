@@ -194,3 +194,51 @@ Pending-order/customer JSON files are server binding evidence, not user access
 tokens. KEEP AND BACK UP these records: future subscription/refund events depend
 on their order binding. Certificate/token/rate caches can be recreated. Implement
 retention for audit records/caches and quota monitoring before a public launch.
+
+## Analytics implementation
+
+See [Analytics/README.md](../Analytics/README.md) for the event funnel, Firebase SDK,
+opt-in statistics, UTM naming and verified purchase/refund reporting. Reporting
+starts only after the access commit and has its own retry queue. Its optional
+secret lives in ignored private `analytics-config.php`; packages contain only the
+example. Sandbox requests use only Google's validation endpoint and never add
+test revenue to reports. Production activation and DebugView ingestion checks
+remain explicit release steps.
+
+## In-game payment return and Coffee feedback
+
+The EggOAccount template now includes `checkout-return.js` and original Coffee
+frames/audio under `coffee-assets/`. Successful payments and cancellations use
+dialogs inside the fullscreen game container. Card entry remains on Stripe in
+the same tab. A new WebGL build is required; source changes alone do not update
+the hosted game. The template still defaults to payments disabled until the
+appropriate payment environment is explicitly configured for a release.
+
+New Checkouts add a private order reference and locale to both return URLs.
+The existing `api/checkout-return.html` remains a compatibility redirect for
+older configured URLs; new example URLs return directly to `/EggO/`. Both paths
+open the same in-game flow. Return parameters are removed from the address bar
+after capture, and an unfinished verification survives a reload in this tab.
+
+`checkout-status.php` authenticates the owner and checks current Stripe state.
+The success dialog requires both a valid paid purchase and matching saved
+Firestore access; this endpoint never grants access or reports revenue.
+Webhooks remain authoritative. Pending confirmation polls at five-second
+intervals, then offers a manual retry without encouraging another payment.
+Cancelling expires an open Stripe Checkout, allowing another offer immediately;
+a payment completing concurrently is verified instead of treated as cancelled.
+
+The original frame sequence now starts automatically after verified payment and
+frame preloading. Sound is attempted automatically; browser autoplay denial
+leaves the animation silent and never blocks playing. No drink button is shown. Closing the
+dialog stops playback and polling. Reviews are optional, saved to the existing
+public `reviews` collection and retain their text on submission failure. Only
+feedback outcomes are tracked; review text is excluded from Analytics. The first paywall close in a tab session opens an optional reason prompt;
+subsequent closes return directly to play. Payment success no longer offers reviews. The old Unity
+NoBuy action now opens feedback in the game instead of another tab.
+
+Local checks: `Tests/Payments/checkout-return.php` and
+`Tests/FirebaseAccount/checkout-return.test.cjs`. Before release, exercise all
+three offers in a new sandbox WebGL build with real Google sign-in, Stripe
+Checkout return/cancel, delayed webhooks, account switching, EN/PL/RU and mobile
+browsers. Local previews/mock tests do not replace that browser payment check.

@@ -11,8 +11,8 @@ return [
     'firebaseProjectId' => 'eggo-dfbed',
     'stripeSecretKey' => '', // Sandbox sk_test_... or suitably permissioned rk_test_...
     'allowedOrigins' => ['https://verlema.life', 'https://www.verlema.life'],
-    'successUrl' => 'https://verlema.life/EggO/api/checkout-return.html?result=returned&session_id={CHECKOUT_SESSION_ID}',
-    'cancelUrl' => 'https://verlema.life/EggO/api/checkout-return.html?result=cancelled',
+    'successUrl' => 'https://verlema.life/EggO/?eggo_checkout=returned&session_id={CHECKOUT_SESSION_ID}',
+    'cancelUrl' => 'https://verlema.life/EggO/?eggo_checkout=cancelled',
     'portalReturnUrl' => 'https://verlema.life/EggO/',
     'cataloguePath' => __DIR__ . '/stripe-products.sandbox.json',
     'dataDirectory' => __DIR__ . '/var/sandbox',

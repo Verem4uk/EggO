@@ -93,11 +93,11 @@ public class PointMap : MonoBehaviour
         SetAlpha(Text, 0f);
     }
 
-    // Retained for the existing prefab's OnClick binding. The screen owns fading.
+    // Keep the serialized callback slot: scene instances override later OnClick
+    // indices. Controller/HideSequence own input locking AFTER a level is accepted.
+    // Disabling here would strand the button when sign-in/purchase is canceled.
     public void Disable()
     {
-        ActiveEggO.interactable = false;
-        Pulsation.enabled = false;
     }
 
     private static void SetAlpha(Graphic graphic, float alpha)

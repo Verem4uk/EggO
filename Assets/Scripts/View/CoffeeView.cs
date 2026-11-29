@@ -12,8 +12,6 @@ public class CoffeeView : MonoBehaviour
     [SerializeField] 
     private Question Ask;
 
-    private static string NoCoffeeLink = "https://verlema.life/EggO/NoVirtualCoffee/";
-
     private void OnEnable()
     {
         CoffeeQuestion.text = Ask.GetText();
@@ -37,9 +35,9 @@ public class CoffeeView : MonoBehaviour
         Analytics.RefusePurchase(Saver.LastPastLevel);
 
 #if UNITY_WEBGL && !UNITY_EDITOR
-        WebGLBridge.Open(NoCoffeeLink);
+        WebGLBridge.ShowPurchaseFeedback();
 #else
-        Application.OpenURL(NoCoffeeLink);
+        Debug.Log("Purchase feedback is available in the EggOAccount WebGL build.");
 #endif    
 
         Close();

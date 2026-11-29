@@ -23,6 +23,7 @@
     <div id="unity-warning" role="alert"></div>
     <button id="eggo-account-button" type="button">My EggO</button>
     <dialog id="eggo-account-dialog" aria-labelledby="eggo-account-title" aria-describedby="eggo-account-description">
+      <img id="eggo-account-character" src="registration-character.png" alt="" width="250" height="200">
       <h2 id="eggo-account-title">Your EggO</h2>
       <p id="eggo-account-description"></p>
       <p id="eggo-account-status" role="status"></p>
@@ -39,15 +40,20 @@
   <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-app-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-auth-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-firestore-compat.js"></script>
-  <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-analytics-compat.js"></script>
   <script src="firebase-config.js"></script>
+  <script src="analytics-config.js"></script>
+  <script src="analytics.js"></script>
+  <script src="analytics-ui.js"></script>
   <script src="account-store.js"></script>
   <script src="firebase-backend.js"></script>
   <script src="account-ui.js"></script>
   <script src="payments.js"></script>
+  <script src="checkout-return.js"></script>
   <script>
     const container = document.getElementById("unity-container");
     const canvas = document.getElementById("unity-canvas");
+    const loadStartedAt = performance.now();
+    if (window.EggoAnalytics) EggoAnalytics.track("game_load_start");
     function showBanner(message, type) {
       if (type === "error") document.getElementById("unity-warning").textContent = message;
       else console.warn(message);
@@ -75,13 +81,17 @@
     };
     const loader = document.createElement("script");
     loader.src = "Build/{{{ LOADER_FILENAME }}}";
-    loader.onerror = () => showBanner("Could not load EggO. Reload the page to try again.", "error");
+    loader.onerror = () => {
+      if (window.EggoAnalytics) EggoAnalytics.track("game_load_error", { reason: "load_error" });
+      showBanner("Could not load EggO. Reload the page to try again.", "error");
+    };
     loader.onload = () => {
       createUnityInstance(canvas, config, progress => {
         document.getElementById("unity-progress").value = progress;
       }).then(instance => {
         document.getElementById("unity-loading").hidden = true;
         window.EggoAccount.attachUnity(instance);
+        if (window.EggoAnalytics) EggoAnalytics.track("game_loaded", { elapsed_ms: performance.now() - loadStartedAt });
         canvas.addEventListener("pointerdown", function () {
           if (!document.fullscreenElement && container.requestFullscreen) {
             try {
@@ -90,7 +100,10 @@
             } catch (_) { /* Fullscreen is optional. */ }
           }
         }, { once: true });
-      }).catch(error => showBanner(String(error), "error"));
+      }).catch(error => {
+        if (window.EggoAnalytics) EggoAnalytics.track("game_load_error", { reason: "load_error" });
+        showBanner(String(error), "error");
+      });
     };
     document.body.appendChild(loader);
   </script>

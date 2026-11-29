@@ -7,11 +7,19 @@ public interface ISessionEffects
     void Finish(int levelNumber, int duration);
 }
 
-public sealed class UnitySessionEffects : ISessionEffects
+public interface ISessionLifecycleEffects
+{
+    void FinishResult(SessionResult result, int duration);
+    void Abandon(int levelNumber, int duration);
+}
+
+public sealed class UnitySessionEffects : ISessionEffects, ISessionLifecycleEffects
 {
     public void Start(int levelNumber) => Analytics.StartSession(levelNumber);
     public void SaveProgress(int levelNumber) => Saver.SetLevel(levelNumber);
     public void Finish(int levelNumber, int duration) => Analytics.FinishSession(levelNumber, duration);
+    public void FinishResult(SessionResult result, int duration) => Analytics.FinishLevel(result, duration);
+    public void Abandon(int levelNumber, int duration) => Analytics.AbandonLevel(levelNumber, duration);
 }
 
 public sealed class SessionCoordinator : IDisposable
@@ -44,12 +52,16 @@ public sealed class SessionCoordinator : IDisposable
         if (IsDisposed || ResultApplied) return;
         ResultApplied = true;
         if (result.LevelCompleted) Effects.SaveProgress(result.LevelNumber);
-        Effects.Finish(result.LevelNumber, Math.Max(0, (int)(Clock() - StartTime)));
+        int duration = Math.Max(0, (int)(Clock() - StartTime));
+        if (Effects is ISessionLifecycleEffects lifecycle) lifecycle.FinishResult(result, duration);
+        else Effects.Finish(result.LevelNumber, duration);
     }
 
     public void Dispose()
     {
         if (IsDisposed) return;
+        if (!ResultApplied && Effects is ISessionLifecycleEffects lifecycle)
+            lifecycle.Abandon(Session.Plan.LevelNumber, Math.Max(0, (int)(Clock() - StartTime)));
         IsDisposed = true;
         Session.Finished -= ApplyResult;
         Images.Dispose();

@@ -58,11 +58,13 @@ internal static class Program
 
     private static void CheckEvents(int level)
     {
-        var starts = Debug.Messages.Where(m => m.StartsWith("[Analytics] session_start")).ToArray();
-        var ends = Debug.Messages.Where(m => m.StartsWith("[Analytics] session_complete")).ToArray();
+        var starts = Debug.Messages.Where(m => m.StartsWith("[Analytics] level_start")).ToArray();
+        var ends = Debug.Messages.Where(m => m.StartsWith("[Analytics] level_end")).ToArray();
         Check(starts.Length == 1 && ends.Length == 1, "Analytics must start and finish exactly once");
         Check(starts[0].Contains("| level: " + level + " |") &&
               ends[0].Contains("| level: " + level + " |"), "Analytics level number changed");
+        Check(Debug.Messages.Count(m => m.StartsWith("[Analytics] level_complete") || m.StartsWith("[Analytics] level_interrupted")) == 1,
+            "Analytics must distinguish completed and interrupted levels exactly once");
     }
 
     private static async Task Main()

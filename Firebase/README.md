@@ -98,7 +98,8 @@ levelExpiresAt: map of level strings to Firestore timestamps
 ```
 
 The player can read its access and purchase records but cannot write them.
-Stripe fulfillment and purchase creation remain unimplemented in this step.
+Sandbox fulfillment is implemented in `Server/`, using `eggoSandboxUsers` and
+server-only event receipts. The live namespace above remains a release step.
 Entitlements are UI gating, not DRM: publicly shipped Unity content cannot be
 made confidential by disabling a button. Any future paid server endpoint must
 validate identity and access server-side as well.
@@ -142,6 +143,10 @@ records until their owners are explicitly mapped to Firebase UIDs. See the serve
 README for verification scripts, deployment and remaining live-launch work.
 
 ## Progress synchronization
+
+Analytics events, consent, campaign links and verified server purchase reporting
+are documented in [the analytics guide](../Analytics/README.md). The existing
+Firebase Analytics project is reused; no new analytics account or Blaze plan is required.
 
 - Unity reports only already completed levels, using existing completion rules.
 - Firestore transaction takes max(remote, reported), so another device cannot

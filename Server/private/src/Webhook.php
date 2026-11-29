@@ -10,7 +10,8 @@ final class Webhook
         'customer.subscription.paused', 'customer.subscription.resumed',
         'charge.refunded', 'charge.dispute.created', 'charge.dispute.updated', 'charge.dispute.closed'];
     public function __construct(private readonly JsonFiles $files, private readonly PaymentLedger $ledger,
-        private readonly \Closure $identify, private readonly \Closure $snapshot) {}
+        private readonly \Closure $identify, private readonly \Closure $snapshot,
+        private readonly ?\Closure $afterCommit = null) {}
     public static function verify(string $body, string $signature, #[\SensitiveParameter] string $secret): array
     {
         if (strlen($body) > 1048576) { throw new Problem(413, 'request_too_large'); }
@@ -33,6 +34,10 @@ final class Webhook
             $record = ($this->snapshot)($target);
             if ($record === null) { return; }
             $this->ledger->apply($event['id'], $record['uid'], $record['purchaseId'], $record['purchase']);
+            if ($this->afterCommit !== null) {
+                try { ($this->afterCommit)($record); }
+                catch (\Throwable $failure) { error_log('EggO analytics deferred: ' . get_class($failure)); }
+            }
         });
     }
 }

@@ -1,0 +1,129 @@
+const { test } = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const vm = require('node:vm');
+const path = require('node:path');
+
+function setup() {
+  const elements = new Map(), messages = [], closeEvents = [];
+  function element(id) {
+    if (!elements.has(id)) {
+      const handlers = new Map();
+      elements.set(id, { dataset: {}, hidden: false, disabled: false, open: false, textContent: '',
+        addEventListener(type, fn) { if (!handlers.has(type)) handlers.set(type, []); handlers.get(type).push(fn); },
+        async dispatch(type) { for (const fn of handlers.get(type) || []) await fn({ preventDefault() {} }); },
+        async click() { if (!this.disabled) await this.dispatch('click'); },
+        showModal() { assert.equal(this.open, false); this.open = true; },
+        close() { this.open = false; closeEvents.push(() => this.dispatch('close')); },
+        focus() {}
+      });
+    }
+    return elements.get(id);
+  }
+  let state = { ready: true, uid: '', name: '', completedLevel: 1, access: {}, syncing: false, error: '' };
+  let subscriber, signIns = 0;
+  const store = {
+    subscribe(next) { subscriber = next; next(state); }, start() {},
+    hasAccess(level) { return level === 1 || (state.ready && !!state.uid && level === 2); },
+    async signIn() { signIns++; }, async retry() {}, async saveProgress() {}, async signOut() {}
+  };
+  const context = {
+    console, document: { getElementById: element, activeElement: { focus() {} } },
+    addEventListener() {}, localStorage: { getItem() { return null; }, setItem() {} },
+    firebase: { initializeApp() { return {}; } },
+    EggoFirebaseBackend: { createBackend() { return {}; } }, EggoAccountStore: { createStore() { return store; } }
+  };
+  context.window = context;
+  vm.runInNewContext(fs.readFileSync(path.join(__dirname, '../../Assets/WebGLTemplates/EggOAccount/account-ui.js'), 'utf8'), context);
+  context.EggoAccount.attachUnity({ SendMessage(...args) { messages.push(args); } });
+  context.EggoAccount.registerUnity('Controller');
+  return { account: context.EggoAccount, element, messages,
+    paymentOpen(value) { context.EggoPayments = { isOpen: () => value }; context.EggoAccount.syncModal(); },
+    resultOpen(value) { context.EggoCheckoutReturn = { isOpen: () => value }; context.EggoAccount.syncModal(); },
+    emit(value) { state = { ...state, ...value }; subscriber(state); },
+    signIns: () => signIns,
+    async flushClose() { for (const dispatch of closeEvents.splice(0)) await dispatch(); }
+  };
+}
+
+test('registration follows all three selected game languages, including changing while open', () => {
+  const app = setup();
+  for (const [index, lang, title, button, close] of [
+    [0, 'en', "Let's get to know each other", 'Continue with Google', 'Close'],
+    [1, 'pl', 'Poznajmy się bliżej', 'Kontynuuj z Google', 'Zamknij'],
+    [2, 'ru', 'Давай познакомимся поближе', 'Продолжить с Google', 'Закрыть']
+  ]) {
+    app.account.setLanguage(index);
+    if (!app.element('eggo-account-dialog').open) app.account.requestRegistration();
+    assert.equal(app.element('eggo-account-dialog').lang, lang);
+    assert.equal(app.element('eggo-account-title').textContent, title);
+    assert.equal(app.element('eggo-sign-in').textContent, button);
+    assert.equal(app.element('eggo-account-close').textContent, close);
+    assert.ok(app.element('eggo-account-description').textContent.includes('Google'));
+    assert.equal(app.element('eggo-account-character').hidden, false);
+  }
+});
+
+test('closing and requesting registration repeatedly reopens it without signing in or losing level 1', async () => {
+  const app = setup();
+  for (let attempt = 0; attempt < 3; attempt++) {
+    app.account.requestRegistration();
+    assert.equal(app.element('eggo-account-dialog').open, true);
+    assert.equal(app.account.hasAccess(1), true);
+    assert.equal(app.account.hasAccess(2), false);
+    await app.element('eggo-account-close').click();
+    await app.flushClose();
+    assert.equal(app.element('eggo-account-dialog').open, false);
+    assert.equal(app.account.hasAccess(1), true);
+  }
+  assert.equal(app.signIns(), 0);
+  assert.equal(app.messages.filter(x => x[1] === 'CancelAccountRegistration').length, 3);
+  assert.equal(app.messages.at(-1)[1], 'SetAccountModalOpen');
+  assert.equal(app.messages.at(-1)[2], '0');
+});
+
+test('Escape cancels registration, and a queued old close cannot cancel the next opening', async () => {
+  const app = setup();
+  app.account.requestRegistration();
+  await app.element('eggo-account-dialog').dispatch('cancel');
+  assert.equal(app.messages.filter(x => x[1] === 'CancelAccountRegistration').length, 1);
+  app.account.requestRegistration();
+  await app.flushClose();
+  assert.equal(app.element('eggo-account-dialog').open, true);
+  assert.equal(app.messages.filter(x => x[1] === 'CancelAccountRegistration').length, 1);
+  assert.deepEqual(app.messages.at(-1).slice(1), ['SetAccountModalOpen', '1']);
+});
+
+test('Google button starts sign-in; only a ready authenticated account completes registration', async () => {
+  const app = setup();
+  app.account.requestRegistration();
+  await app.element('eggo-sign-in').click();
+  assert.equal(app.signIns(), 1);
+  assert.equal(app.element('eggo-account-dialog').open, true);
+  app.emit({ uid: 'alice', name: 'Alice', ready: false });
+  assert.equal(app.element('eggo-account-dialog').open, true);
+  app.emit({ ready: true });
+  await app.flushClose();
+  assert.equal(app.element('eggo-account-dialog').open, false);
+  assert.equal(app.account.hasAccess(2), true);
+  assert.equal(app.messages.some(x => x[1] === 'CancelAccountRegistration'), false);
+  assert.deepEqual(app.messages.at(-1).slice(1), ['SetAccountModalOpen', '0']);
+});
+
+test('closing registration does not unlock Unity while a payment dialog is still open', async () => {
+  const app = setup(); app.account.requestRegistration(); app.paymentOpen(true);
+  await app.element('eggo-account-close').click(); await app.flushClose();
+  assert.deepEqual(app.messages.at(-1).slice(1), ['SetAccountModalOpen', '1']);
+  app.paymentOpen(false);
+  assert.deepEqual(app.messages.at(-1).slice(1), ['SetAccountModalOpen', '0']);
+});
+
+test('closing Google dialog keeps checkout result modal in control of Unity input', async () => {
+  const app = setup(); app.resultOpen(true); app.account.requestRegistration();
+  await app.element('eggo-account-close').click(); await app.flushClose();
+  assert.deepEqual(app.messages.at(-1).slice(1), ['SetAccountModalOpen', '1']);
+  app.resultOpen(false);
+  assert.deepEqual(app.messages.at(-1).slice(1), ['SetAccountModalOpen', '0']);
+  assert.equal(app.account.returnToRoadMap(), true);
+  assert.deepEqual(app.messages.at(-1), ['Controller', 'ContinueAfterCheckout']);
+});

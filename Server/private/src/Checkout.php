@@ -32,7 +32,8 @@ final class Checkout
     private function createLocked(string $uid, array $input): array
     {
         if ($uid === '' || strlen($uid) > 128) { throw new Problem(401, 'invalid_identity'); }
-        if (array_diff(array_keys($input), ['offer', 'level', 'requestId', 'locale'])) { throw new Problem(422, 'unknown_fields'); }
+        if (array_diff(array_keys($input), ['offer', 'level', 'requestId', 'locale', 'analytics'])) { throw new Problem(422, 'unknown_fields'); }
+        $analytics = AnalyticsContext::parse($input['analytics'] ?? null);
         $offer = $input['offer'] ?? null;
         $requestId = $input['requestId'] ?? null;
         if (!is_string($offer) || !isset($this->catalogue['offers'][$offer])) { throw new Problem(422, 'invalid_offer'); }
@@ -47,7 +48,7 @@ final class Checkout
 
         $orderId = hash('sha256', $this->config['firebaseProjectId'] . ':sandbox:' . $uid . ':' . $requestId);
         $key = 'checkout-' . $orderId;
-        return $this->files->locked($key, function () use ($key, $orderId, $uid, $offer, $level, $selected, $locale): array {
+        return $this->files->locked($key, function () use ($key, $orderId, $uid, $offer, $level, $selected, $locale, $analytics): array {
             $existing = $this->files->read($key);
             if ($existing !== null) {
                 if ($existing['offer'] !== $offer || $existing['level'] !== $level || $existing['locale'] !== $locale) {
@@ -82,8 +83,8 @@ final class Checkout
                 'line_items' => [['price' => $priceId, 'quantity' => 1]],
                 'metadata' => $metadata,
                 'locale' => $locale,
-                'success_url' => $this->config['successUrl'],
-                'cancel_url' => $this->config['cancelUrl'],
+                'success_url' => $this->returnUrl($this->config['successUrl'], $orderId, $locale),
+                'cancel_url' => $this->returnUrl($this->config['cancelUrl'], $orderId, $locale),
                 'expires_at' => $expiresAt,
                 'allowed_payment_method_types' => ['card'],
                 'allow_promotion_codes' => false,
@@ -95,7 +96,7 @@ final class Checkout
             // network response is lost, retrying must reuse expires_at as well
             // as the Stripe idempotency key, rather than changing the request.
             $existing = ['uid' => $uid, 'offer' => $offer, 'level' => $level, 'locale' => $locale,
-                'priceId' => $priceId, 'expiresAt' => $expiresAt, 'parameters' => $parameters];
+                'priceId' => $priceId, 'expiresAt' => $expiresAt, 'parameters' => $parameters, 'analytics' => $analytics];
             $this->files->write($key, $existing);
             }
             $session = $this->stripe->createSession($parameters, 'checkout-' . $orderId);
@@ -140,5 +141,10 @@ final class Checkout
             throw new Problem(503, 'catalogue_mismatch');
         }
         return $price['id'];
+    }
+
+    private function returnUrl(string $base, string $orderId, string $locale): string
+    {
+        return $base . (str_contains($base, '?') ? '&' : '?') . http_build_query(['eggo_order' => $orderId, 'eggo_lang' => $locale]);
     }
 }

@@ -41,6 +41,10 @@ mergeInto(LibraryManager.library, {
         if (window.EggoPayments) window.EggoPayments.show(level);
     },
 
+    ShowEggoPurchaseFeedback: function() {
+        if (window.EggoCheckoutReturn) window.EggoCheckoutReturn.showFeedback();
+    },
+
     SetEggoAccountLanguage: function(index) {
         if (window.EggoAccount) window.EggoAccount.setLanguage(index);
     }

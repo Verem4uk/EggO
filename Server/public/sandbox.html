@@ -18,6 +18,7 @@
   </main>
   <button id="eggo-account-button" type="button">Мой EggO</button>
   <dialog id="eggo-account-dialog" aria-labelledby="eggo-account-title" aria-describedby="eggo-account-description">
+    <img id="eggo-account-character" src="registration-character.png" alt="" width="250" height="200">
     <h2 id="eggo-account-title">Твой EggO</h2><p id="eggo-account-description"></p>
     <p id="eggo-account-status" role="status"></p><p id="eggo-account-access"></p><p id="eggo-account-error" role="alert"></p>
     <button id="eggo-sign-in" type="button">Продолжить с Google</button>
@@ -28,9 +29,10 @@
   <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-app-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-auth-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-firestore-compat.js"></script>
-  <script>window.EGGO_PAYMENTS_CONFIG={enabled:true,environment:"sandbox"};</script>
-  <script src="firebase-config.js"></script><script src="account-store.js"></script><script src="firebase-backend.js"></script>
-  <script src="account-ui.js"></script><script src="payments.js"></script>
+  <script>window.EGGO_PAYMENTS_CONFIG={enabled:true,environment:"sandbox"};window.EGGO_ANALYTICS_CONFIG={environment:"sandbox"};</script>
+  <script src="firebase-config.js"></script><script src="analytics-config.js"></script><script src="analytics.js"></script><script src="analytics-ui.js"></script>
+  <script src="account-store.js"></script><script src="firebase-backend.js"></script>
+  <script src="account-ui.js"></script><script src="payments.js"></script><script src="checkout-return.js"></script>
   <script>EggoAccount.setLanguage(2);</script>
 </body>
 </html>

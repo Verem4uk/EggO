@@ -22,14 +22,22 @@ public static class Analytics
     public static void StartSession(int level)
     {
         Debug.Log("Session started " + level);
-        LogEvent("session_start", level);
+        LogEvent("level_start", level);
     }
 
     public static void FinishSession(int level, int duration)
     {
         Debug.Log("Session finished " + level + " " + duration);
-        LogEvent("session_complete", level, duration);
+        LogEvent("level_end", level, duration);
     }
+
+    public static void FinishLevel(SessionResult result, int duration)
+    {
+        LogEvent(result.LevelCompleted ? "level_complete" : "level_interrupted", result.LevelNumber, duration);
+        FinishSession(result.LevelNumber, duration);
+    }
+
+    public static void AbandonLevel(int level, int duration) => LogEvent("level_abandon", level, duration);
 
     public static void StartPurchase(int level)
     {
