@@ -1,4 +1,5 @@
 using UnityEngine;
+using UnityEngine.UI;
 
 [DisallowMultipleComponent]
 public sealed class PortraitScreenLayout : MonoBehaviour
@@ -13,6 +14,7 @@ public sealed class PortraitScreenLayout : MonoBehaviour
     [SerializeField] private PortraitTextArea TextArea;
     private Vector2 LastSize;
     private string LastText;
+    private Text StartHint;
 
     private void OnEnable() => Refresh();
     private void LateUpdate()
@@ -36,6 +38,7 @@ public sealed class PortraitScreenLayout : MonoBehaviour
                 // The wrapper owns layout; Pulsation keeps its own transform and base scale.
                 SetRect(Secondary, new Vector2(0.5f, 0.5f), new Vector2(0f, -150f),
                     new Vector2(playWidth, playWidth * 620f / 600f));
+                LayoutStartHint(playWidth);
                 if (RightButton != null)
                     // Keep the transparent reset hit area on the logo's egg, as authored
                     // on the Nothing Phone reference, independently of the screen height.
@@ -83,6 +86,28 @@ public sealed class PortraitScreenLayout : MonoBehaviour
                 SetRect(RightButton, Vector2.one, new Vector2(-120f, -120f), new Vector2(150f, 150f));
                 break;
         }
+    }
+
+    private void LayoutStartHint(float playWidth)
+    {
+        if (StartHint == null)
+        {
+            var label = new GameObject("StartHint", typeof(RectTransform), typeof(CanvasRenderer), typeof(Text));
+            label.transform.SetParent(Frame.ContentRect, false);
+            StartHint = label.GetComponent<Text>();
+            StartHint.font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
+            StartHint.fontSize = 38;
+            StartHint.alignment = TextAnchor.UpperCenter;
+            StartHint.color = new Color32(238, 238, 238, 255);
+            StartHint.raycastTarget = false;
+            StartHint.supportRichText = false;
+            StartHint.horizontalOverflow = HorizontalWrapMode.Wrap;
+            StartHint.verticalOverflow = VerticalWrapMode.Overflow;
+            StartHint.text = "Click me";
+        }
+        SetRect(StartHint.rectTransform, new Vector2(0.5f, 0.5f),
+            new Vector2(0f, -150f - playWidth * 620f / 1200f - 115f),
+            new Vector2(Mathf.Min(720f, Frame.ContentRect.rect.width - 40f), 140f));
     }
 
     private static void BottomButton(RectTransform rect, bool right) =>

@@ -19,6 +19,7 @@ public class Controller : MonoBehaviour
 
     public ScreenState CurrentScreen { get; private set; } = ScreenState.MainMenu;
     public bool IsTransitioning => Transition != null && Transition.IsActive();
+    public bool IsAccountModalOpen => AccountModalOpen;
 
     private Sequence Transition;
     private CanvasGroup SharedButtons;
@@ -150,6 +151,8 @@ public class Controller : MonoBehaviour
     private void Configure()
     {
         if (Configured) return;
+        if (GetComponent<WebGLButtonCursor>() == null)
+            gameObject.AddComponent<WebGLButtonCursor>();
         MenuFade = MainMenuView.GetComponent<CanvasGroupAutoFadeWithImages>();
         SessionFade = SessionView.GetComponent<CanvasGroupAutoFadeWithImages>();
         CoffeeFade = CoffeeView.GetComponent<CanvasGroupAutoFadeWithImages>();

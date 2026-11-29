@@ -4,18 +4,19 @@ using UnityEngine.EventSystems;
 using UnityEngine.UI;
 
 // Resolve the topmost UI hit every frame: a stationary pointer must also react
-// when a level unlocks, a modal opens, or the map stops accepting input.
+// when a level unlocks, a modal opens, or a screen stops accepting input.
 [DisallowMultipleComponent]
+[RequireComponent(typeof(Controller))]
 public sealed class WebGLButtonCursor : MonoBehaviour
 {
     private readonly List<RaycastResult> Hits = new List<RaycastResult>();
-    private CanvasGroup Group;
+    private Controller Owner;
     private PointerEventData Pointer;
     private EventSystem PointerSystem;
     private bool Hand;
     private bool Initialized;
 
-    private void Awake() => Group = GetComponent<CanvasGroup>();
+    private void Awake() => Owner = GetComponent<Controller>();
 
     private void LateUpdate()
     {
@@ -26,7 +27,7 @@ public sealed class WebGLButtonCursor : MonoBehaviour
     {
         var system = EventSystem.current;
         if (!Application.isFocused || !Input.mousePresent || Input.touchCount > 0 || system == null ||
-            Group == null || !Group.interactable || !Group.blocksRaycasts) return false;
+            Owner == null || !Owner.isActiveAndEnabled || Owner.IsAccountModalOpen) return false;
         Vector2 position = Input.mousePosition;
         if (position.x < 0 || position.y < 0 || position.x >= Screen.width || position.y >= Screen.height)
             return false;
@@ -40,8 +41,10 @@ public sealed class WebGLButtonCursor : MonoBehaviour
         Hits.Clear();
         system.RaycastAll(Pointer, Hits);
         if (Hits.Count == 0) return false;
-        var button = Hits[0].gameObject.GetComponentInParent<Button>();
-        return button != null && button.isActiveAndEnabled && button.IsInteractable();
+        // Raycasting respects blocking panels; IsInteractable also checks parent
+        // CanvasGroups. Include toggles and sliders used by shared audio controls.
+        var control = Hits[0].gameObject.GetComponentInParent<Selectable>();
+        return control != null && control.isActiveAndEnabled && control.IsInteractable();
     }
 
     private void SetHand(bool hand)

@@ -32,6 +32,11 @@ public sealed class SandboxBuildPreflight : IPreprocessBuildWithReport, IPostpro
         Require(File.Exists(Path.Combine(output, "index.html")) && Directory.Exists(Path.Combine(output, "Build")), "Expected a finished Unity WebGL player directory.");
         File.Copy("Deployment/WebGL/root.htaccess", Path.Combine(output, ".htaccess"), true);
         File.Copy("Deployment/WebGL/build.htaccess", Path.Combine(output, "Build", ".htaccess"), true);
+        // Keep the loader artwork together even when updating an existing build directory.
+        var loaderOutput = Path.Combine(output, "loading-assets");
+        Directory.CreateDirectory(loaderOutput);
+        foreach (string name in new[] { "logo.png", "egg.png", "favicon.svg", "favicon.png" })
+            File.Copy(Path.Combine("Assets/WebGLTemplates/EggOAccount/loading-assets", name), Path.Combine(loaderOutput, name), true);
         Debug.Log("PASS: EggO hosting headers copied to the finished WebGL output. No upload performed.");
     }
 
@@ -57,7 +62,7 @@ public sealed class SandboxBuildPreflight : IPreprocessBuildWithReport, IPostpro
         var config = File.ReadAllText(root + "build-config.js");
         Require(Regex.Matches(config, "environment:\\s*\"sandbox\"").Count == 2 && !config.Contains("\"live\""), "This build must use sandbox for payments and analytics.");
         Require(Regex.Matches(config, "enabled:\\s*true").Count == 2 && config.Contains("requireConsent: false"), "Enable sandbox purchases and default-on test analytics.");
-        foreach (string asset in new[] { "loading.css", "loading-assets/logo.png", "loading-assets/egg.png", "coffee-assets/account-character.png", "coffee-assets/coffee0.png", "coffee-assets/coffee1.png", "account.css", "coffee-assets/sad.png", "coffee-assets/Coffee.mp3" })
+        foreach (string asset in new[] { "loading.css", "loading-assets/favicon.svg", "loading-assets/favicon.png", "loading-assets/logo.png", "loading-assets/egg.png", "coffee-assets/account-character.png", "coffee-assets/coffee0.png", "coffee-assets/coffee1.png", "account.css", "coffee-assets/sad.png", "coffee-assets/Coffee.mp3" })
             Require(File.Exists(root + asset), "Missing modal asset: " + asset);
         for (int i = 1; i <= 5; i++) Require(File.Exists(root + "coffee-assets/coffee" + i + ".png"), "Missing coffee frame " + i);
         foreach (string file in Directory.GetFiles(root, "*", SearchOption.AllDirectories))
