@@ -187,8 +187,8 @@ can briefly retain old code after upload; allow revalidation before judging a te
 Before live launch: agree on final Unity/payment UI with the owner, configure a
 separate live catalogue/keys/webhook/ledger namespace, connect verified purchase
 analytics, test browser return/cancellation and deploy a new WebGL build. Existing
-legacy donor tokens need an explicit UID mapping before any migration. Review
-what happens to a session already in progress when its 24-hour access expires.
+legacy donor tokens need an explicit UID mapping before any migration. Authorized-start receipts now allow active sessions to finish after expiry;
+new starts continue to require valid access.
 
 Pending-order/customer JSON files are server binding evidence, not user access
 tokens. KEEP AND BACK UP these records: future subscription/refund events depend
@@ -242,3 +242,7 @@ Local checks: `Tests/Payments/checkout-return.php` and
 three offers in a new sandbox WebGL build with real Google sign-in, Stripe
 Checkout return/cancel, delayed webhooks, account switching, EN/PL/RU and mobile
 browsers. Local previews/mock tests do not replace that browser payment check.
+
+Subscription checkout status now returns expiresAt from the verified Stripe paid
+period. The success dialog formats that actual timestamp in the selected game
+language and local timezone; it never invents a month from the return date.

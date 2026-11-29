@@ -17,6 +17,7 @@
     let subscriptions = [];
     let saveQueue = Promise.resolve();
     let authSubscription;
+    const startedLevels = new Set();
     let state = { ready: false, uid: "", name: "", completedLevel: 0,
       access: {}, error: "", syncing: false };
 
@@ -79,6 +80,7 @@
 
     async function switchUser(user) {
       const epoch = ++generation;
+      startedLevels.clear();
       subscriptions.forEach(unsubscribe => unsubscribe());
       subscriptions = [];
       state = { ready: !user, uid: user ? user.uid : "", name: user ? user.displayName || "" : "",
@@ -139,6 +141,21 @@
       },
       getState,
       hasAccess,
+      beginSession: async function (requestedLevel) {
+        if (!hasAccess(requestedLevel)) return false;
+        if (requestedLevel <= 2) return true;
+        const uid = state.uid, epoch = generation;
+        try {
+          const allowed = await backend.beginSession(uid, requestedLevel);
+          if (!active(epoch, uid) || allowed !== true) return false;
+          startedLevels.add(requestedLevel);
+          state.error = ""; emit();
+          return true;
+        } catch (_) {
+          if (active(epoch, uid)) { state.error = "session-start"; emit(); }
+          return false;
+        }
+      },
       saveProgress: function (completedLevel) {
         const value = level(completedLevel);
         if (!value) return Promise.resolve(false);
@@ -149,9 +166,9 @@
           return Promise.resolve(true);
         }
         if (!state.ready) return Promise.resolve(false);
-        // Previously earned progress remains valid after access expires. A new
-        // completion, however, must belong to a level currently available.
-        if (value > state.completedLevel && !hasAccess(value)) return Promise.resolve(false);
+        // An acknowledged start remains eligible for completion after expiry.
+        // This does not grant another start: beginSession always checks access.
+        if (value > state.completedLevel && !hasAccess(value) && !startedLevels.has(value)) return Promise.resolve(false);
         state.completedLevel = Math.max(state.completedLevel, value);
         write(pendingKey(state.uid), Math.max(read(pendingKey(state.uid)), value));
         emit();
@@ -165,6 +182,7 @@
       signOut: () => backend.signOut(),
       dispose: function () {
         generation++;
+        startedLevels.clear();
         if (authSubscription) authSubscription();
         subscriptions.forEach(unsubscribe => unsubscribe());
         listeners.clear();

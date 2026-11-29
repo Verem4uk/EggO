@@ -6,23 +6,32 @@ const path = require("node:path");
 
 function setup(initial, options = {}) {
   const writes = [];
+  const permitWrites = [];
+  const grantsRef = {};
+  const permits = new Map();
   let record = initial;
   let progressCallback, accessCallback;
   const ref = {
     onSnapshot(next) { progressCallback = next; return () => {}; },
     collection(name) {
+      if (name === "levelStarts") return { doc(id) {
+        if (!permits.has(id)) permits.set(id, { id }); return permits.get(id);
+      } };
       assert.equal(name, "entitlements");
       return { doc(name) {
         assert.equal(name, "current");
-        return { onSnapshot(next) { accessCallback = next; return () => {}; } };
+        return Object.assign(grantsRef, { onSnapshot(next) { accessCallback = next; return () => {}; } });
       } };
     }
   };
   const db = {
     collection(name) { assert.equal(name, options.environment === "sandbox" ? "eggoSandboxUsers" : "eggoUsers"); return { doc: uid => { assert.equal(uid, "alice"); return ref; } }; },
     runTransaction: async callback => callback({
-      get: async () => ({ exists: !!record, data: () => record }),
-      set(target, value) { assert.equal(target, ref); record = value; writes.push(value); },
+      get: async target => { if (target === grantsRef && options.offline) throw new Error("offline"); return { exists: !!record, data: () => record }; },
+      set(target, value) {
+        if (target !== ref) { permitWrites.push({ id: target.id, ...value }); return; }
+        record = value; writes.push(value);
+      },
       update(target, value) { assert.equal(target, ref); record = { ...record, ...value }; writes.push(value); }
     })
   };
@@ -31,10 +40,24 @@ function setup(initial, options = {}) {
   vm.runInContext(fs.readFileSync(path.join(__dirname, "../../Assets/WebGLTemplates/EggOAccount/firebase-backend.js"), "utf8"), context);
   const firebase = { firestore: { FieldValue: { serverTimestamp: () => "SERVER_TIME" } } };
   const backend = context.EggoFirebaseBackend.createBackend(firebase, { auth: () => ({}), firestore: () => db }, options);
-  return { backend, writes, getRecord: () => record,
+  return { backend, writes, permitWrites, getRecord: () => record,
     sendAccess: data => accessCallback({ exists: !!data, data: () => data }),
     sendProgress: data => progressCallback({ exists: !!data, data: () => data }) };
 }
+
+test("paid start waits for an online transaction and writes a level-scoped server timestamp receipt", async () => {
+  for (const environment of ["sandbox", "live"]) {
+    const app = setup({ completedLevel: 2 }, { environment });
+    assert.equal(await app.backend.beginSession("alice", 3), true);
+    assert.equal(app.writes.length, 0, "Starting must not advance progress");
+    assert.equal(JSON.stringify(app.permitWrites), JSON.stringify([{ id: "3", level: 3, startedAt: "SERVER_TIME" }]));
+    await assert.rejects(() => app.backend.beginSession("alice", 4.5));
+    await assert.rejects(() => app.backend.beginSession("alice", 2));
+  }
+  const offline = setup({ completedLevel: 2 }, { offline: true });
+  await assert.rejects(() => offline.backend.beginSession("alice", 3));
+  assert.equal(offline.permitWrites.length, 0);
+});
 
 test("sandbox reads and progress writes are isolated from live profiles", async () => {
   const app = setup(undefined, { environment: "sandbox" });

@@ -1,6 +1,11 @@
 (function () {
   "use strict";
   const config = window.EGGO_PAYMENTS_CONFIG || { enabled: false };
+  const paidUntilCopy = {
+    ru: "Подписка активна. Доступ оплачен до {date}.",
+    en: "Your subscription is active. Access is paid through {date}.",
+    pl: "Subskrypcja jest aktywna. Dostęp jest opłacony do {date}."
+  };
   const copy = {
     ru: {
       success: "Все семь уровней открыты", successLevel: "Уровень {level} открыт на 24 часа", successForever: "EggO теперь твой — навсегда", successBody: "Спасибо за поддержку EggO! Желаем удачи в исследовании своего подсознания и построении здоровых отношений с собой и близкими!",
@@ -63,6 +68,7 @@
   const dialog = make("dialog", "eggo-result-dialog");
   dialog.setAttribute("aria-labelledby", "eggo-result-title"); dialog.setAttribute("aria-describedby", "eggo-result-description");
   const image = make("img", "eggo-result-character"), badge = make("p", "eggo-result-badge"), title = make("h2", "eggo-result-title"), description = make("p", "eggo-result-description");
+  const accessDetail = make("p", "eggo-result-access");
   image.alt = ""; title.tabIndex = -1; title.setAttribute("autofocus", "");
   const buttons = {};
   for (const key of ["login", "retry", "continue", "feedback", "back"]) {
@@ -85,7 +91,7 @@
   reviewStatus.setAttribute("role", "status"); form.append(label, textarea, privacy, submit, reviewStatus);
   const status = make("p", "eggo-result-status"); status.setAttribute("role", "status");
   description.setAttribute("aria-live", "polite");
-  dialog.append(image, badge, title, description, buttons.login, buttons.retry, buttons.continue, reasons, reasonStatus, buttons.feedback, form, status, buttons.back);
+  dialog.append(image, badge, title, description, accessDetail, buttons.login, buttons.retry, buttons.continue, reasons, reasonStatus, buttons.feedback, form, status, buttons.back);
   (document.getElementById("unity-container") || document.body).append(dialog);
   const asset = name => "coffee-assets/" + name;
   function sync() { window.EggoAccount.syncModal(); }
@@ -105,6 +111,13 @@
     description.textContent = state === "login" ? t.loginBody : t[state + "Body"] || t.waitingBody;
     if (state !== "success") image.src = asset(state === "cancelled" ? "sad.png" : "coffee1.png");
     badge.textContent = state === "success" && purchase ? (purchase.offer === "level_24h" ? t.level + " " + purchase.level + " · " + t.hours : t[purchase.offer]) : "EggO";
+    accessDetail.textContent = "";
+    if (state === "success" && purchase && purchase.offer === "subscription" && Number.isSafeInteger(purchase.expiresAt) && purchase.expiresAt > 0) {
+      const date = new Date(purchase.expiresAt * 1000).toLocaleString(language, {
+        year: "numeric", month: "short", day: "numeric", hour: "2-digit", minute: "2-digit", timeZoneName: "short"
+      });
+      accessDetail.textContent = paidUntilCopy[language].replace("{date}", date);
+    }
     for (const [key, b] of Object.entries(buttons)) b.textContent = t[key];
     buttons.back.textContent = state === "success" ? t.close : t.back;
     buttons.login.hidden = state !== "login";

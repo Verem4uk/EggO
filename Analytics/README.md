@@ -128,9 +128,12 @@ a real browser/DebugView run. Local tests are not proof of report ingestion.
 ## Accepted release decision
 
 When 24-hour access expires during an active session, let that session finish and
-save its completion; deny only starting another session. This decision is agreed
-but NOT implemented by this analytics change. The current expiry check on progress
-writes still needs an authorized-start completion mechanism before release.
+save its completion; deny only starting another session. Before Unity starts a
+paid level, an online Firestore transaction records levelStarts/{level} using a
+server timestamp. Rules allow this only while the corresponding entitlement is
+valid. The receipt allows later progress saving but grants no new play access.
+Receipts and progress are scoped to the owner and payment environment. Unsynced
+completion retries can use the durable receipt even after expiry or a reload.
 
 ## Optional feedback after closing offers
 

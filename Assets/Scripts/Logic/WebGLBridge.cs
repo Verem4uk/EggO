@@ -27,6 +27,9 @@ public static class WebGLBridge
     private static extern int CanPlayEggoLevel(int level);
 
     [DllImport("__Internal")]
+    private static extern void BeginEggoLevel(int level, int requestId);
+
+    [DllImport("__Internal")]
     private static extern void RequestEggoRegistration();
 
     [DllImport("__Internal")]
@@ -45,6 +48,7 @@ public static class WebGLBridge
     public static bool IsAccountReady() => IsEggoAccountReady() == 1;
     public static bool IsSignedIn() => IsEggoSignedIn() == 1;
     public static bool CanPlayLevel(int level) => CanPlayEggoLevel(level) == 1;
+    public static void BeginLevel(int level, int requestId) => BeginEggoLevel(level, requestId);
     public static void RequestRegistration() => RequestEggoRegistration();
     public static void SaveLevel(int level) => SaveEggoLevel(level);
     public static void SetAccountLanguage(int index) => SetEggoAccountLanguage(index);
@@ -87,6 +91,7 @@ public static class WebGLBridge
     public static bool IsAccountReady() => true;
     public static bool IsSignedIn() => true;
     public static bool CanPlayLevel(int level) => level <= Saver.MaxAvailableLevel();
+    public static void BeginLevel(int level, int requestId) { }
     public static void RequestRegistration() { }
     public static void SaveLevel(int level) { }
     public static void SetAccountLanguage(int index) { }

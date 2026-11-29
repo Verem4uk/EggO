@@ -27,6 +27,7 @@ test("Unity bridge forwards progress and account events without credentials", ()
   const bridge = setup({ EggoAccount: {
     getState: () => ({ uid: "alice", ready: true, completedLevel: 2 }),
     hasAccess: level => level <= 2,
+    beginSession: (level, requestId) => calls.push(["start", level, requestId]),
     registerUnity: name => calls.push(["receiver", name]),
     requestRegistration: () => calls.push(["registration"]),
     saveProgress: level => calls.push(["save", level]),
@@ -40,5 +41,6 @@ test("Unity bridge forwards progress and account events without credentials", ()
   bridge.SaveEggoLevel(2);
   bridge.RequestEggoRegistration();
   bridge.SetEggoAccountLanguage(2);
-  assert.deepEqual(calls, [["receiver", "Controller"], ["save", 2], ["registration"], ["language", 2]]);
+  bridge.BeginEggoLevel(3, 17);
+  assert.deepEqual(calls, [["receiver", "Controller"], ["save", 2], ["registration"], ["language", 2], ["start", 3, 17]]);
 });

@@ -156,8 +156,8 @@ Firebase Analytics project is reused; no new analytics account or Blaze plan is 
 - Switching accounts closes an active game, preventing cross-account completion.
 - Guest progress is scoped separately; no paid progress is imported as guest data.
 - A save not yet synced may be lost if browser storage is cleared. This is not
-  an offline-first synchronization guarantee. Paid progress submitted after the
-  entitlement has already expired will need a future trusted-session policy.
+  an offline-first synchronization guarantee. Paid sessions record an authorized-start receipt before Unity begins play,
+  so their completion can sync after entitlement expiry.
 
 ## Local checks
 
@@ -175,3 +175,19 @@ Before calling the step complete on the website, test a fresh Google sign-in,
 level 1 guest completion → registration, level 2 completion → reload, a second
 device, switching two accounts, rejected/closed popup, blocked storage and a
 temporary network failure. Test EN/PL/RU and mobile Safari/Chrome.
+
+## Authorized paid starts and expiry
+
+The client waits for beginSession to commit levelStarts/{level} before creating
+the Unity session. Firestore rules require owner identity, the exact level ID,
+server startedAt timestamp and currently active access. A receipt permits saving
+completion later, including after expiry, but cannot authorize replay or another
+level. New starts always require a new transaction and valid access. The store
+keeps start acknowledgement scoped to the current identity; late callbacks are
+matched by UID and request ID in Unity. Free levels keep their existing flow.
+
+Server/tools/test-paid-start.php exercises real Auth/Firestore on a temporary
+fixture identity and cleans its documents/account afterward. It uses no Stripe
+transactions. On 2026-11-29, all 29 checks passed against the published rules,
+covering both namespaces, expiry completion, rejected new starts, forged start
+timestamps, next-level denials and cross-account reads.

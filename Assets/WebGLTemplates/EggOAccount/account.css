@@ -114,6 +114,7 @@
 #eggo-result-title { margin: 0 0 14px; font-size: 29px; line-height: 1.15; letter-spacing: -.7px; }
 #eggo-result-title:focus { outline: none; }
 #eggo-result-description { color: #707264; margin: 0 0 18px; }
+#eggo-result-access { color: #81734b; font-size: 13px; margin: 0 0 18px; }
 #eggo-result-dialog button {
   width: 100%; border: 1px solid #deded4; border-radius: 14px; padding: 12px 14px;
   background: #fffefa; color: #292c22; font: inherit; cursor: pointer; margin: 5px 0;

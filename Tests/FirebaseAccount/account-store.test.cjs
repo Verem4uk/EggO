@@ -92,6 +92,57 @@ test("24-hour access is scoped to its level and expires without a reload", async
   assert.equal(app.store.hasAccess(3), false);
 });
 
+test("a paid level begun before expiry saves afterwards; neither replay nor the next level is granted", async () => {
+  const app = setup();
+  app.profiles.set("alice", 2);
+  app.accesses.set("alice", { levelExpiresAt: { "3": 2000 } });
+  const starts = [];
+  app.backend.beginSession = async (uid, level) => { starts.push([uid, level]); return true; };
+  await app.login("alice");
+  assert.equal(await app.store.beginSession(3), true);
+  app.setTime(2001);
+  assert.equal(await app.store.saveProgress(3), true);
+  assert.equal(app.profiles.get("alice"), 3);
+  assert.equal(app.store.getState().completedLevel, 3);
+  assert.equal(app.store.hasAccess(3), false);
+  assert.equal(app.store.hasAccess(4), false);
+  assert.equal(await app.store.beginSession(3), false);
+  assert.equal(await app.store.beginSession(4), false);
+  assert.equal(await app.store.saveProgress(4), false);
+  assert.deepEqual(starts, [["alice", 3]]);
+  await app.login("alice");
+  assert.equal(app.store.getState().completedLevel, 3, "Completion survives sign-in/reload");
+});
+
+test("failed or late starts never authorize completion for a different account", async () => {
+  const app = setup(); app.accesses.set("alice", { levelExpiresAt: { "3": 2000 } });
+  await app.login("alice");
+  app.backend.beginSession = async () => { throw new Error("permission-denied"); };
+  assert.equal(await app.store.beginSession(3), false);
+  const pending = deferred(); app.backend.beginSession = () => pending.promise;
+  const begin = app.store.beginSession(3);
+  await app.login("bob"); pending.resolve(true);
+  assert.equal(await begin, false);
+  app.setTime(2001);
+  assert.equal(await app.store.saveProgress(3), false);
+  assert.deepEqual(app.saves, []);
+});
+
+test("completion started under subscription survives expiry and a failed save retries", async () => {
+  const app = setup(); app.accesses.set("alice", { subscriptionExpiresAt: 2000 });
+  app.backend.beginSession = async () => true;
+  await app.login("alice"); assert.equal(await app.store.beginSession(5), true);
+  app.setTime(2001);
+  const save = app.backend.saveProgress;
+  app.backend.saveProgress = async () => { throw new Error("offline"); };
+  assert.equal(await app.store.saveProgress(5), false);
+  assert.equal(app.store.getState().syncing, true);
+  app.backend.saveProgress = save;
+  assert.equal(await app.store.retry(), true);
+  assert.equal(app.profiles.get("alice"), 5);
+  assert.equal(await app.store.beginSession(5), false);
+});
+
 test("subscription and permanent access grant all seven levels", async () => {
   for (const access of [{ subscriptionExpiresAt: 2000 }, { permanent: true }]) {
     const app = setup();

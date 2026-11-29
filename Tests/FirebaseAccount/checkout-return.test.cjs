@@ -20,7 +20,7 @@ function setup(options = {}) {
   };
   const container = make('main'); container.id = 'unity-container';
   let account = options.account || { ready: true, uid: 'alice' }, observer, timer = 0, reviewFailure = options.reviewFailure;
-  let result = { environment: 'sandbox', state: options.state || 'success', offer: 'level_24h', level: 4, sessionId: 'cs_test_one' };
+  let result = { environment: 'sandbox', state: options.state || 'success', offer: options.offer || 'level_24h', level: 4, sessionId: 'cs_test_one', expiresAt: options.expiresAt };
   const loc = new URL('https://verlema.life/EggO/' + (options.noReturn ? '' : '?eggo_checkout=returned&eggo_order=' + 'a'.repeat(64)));
   const ctx = { console, URL, URLSearchParams, AbortController,
     document: { createElement: make, getElementById: id => elements.get(id), body: make('body') }, location: loc,
@@ -164,4 +164,18 @@ test('success has the agreed purchase-specific heading and no feedback prompt', 
   assert.equal(app.el('title').textContent,'Уровень 4 открыт на 24 часа');
   assert.equal(app.el('feedback').hidden,true); assert.equal(app.el('reasons').hidden,true);
   assert.equal(app.events.filter(e=>e.name==='exit_feedback_view').length,0);
+});
+
+test('subscription success renders the actual server paid-through date in all game languages', async () => {
+  const expiresAt = 1800000123;
+  const app = setup({ offer: 'subscription', expiresAt }); await flush();
+  for (const [index, lang, prefix] of [[2, 'ru', 'Доступ оплачен до'], [0, 'en', 'Access is paid through'], [1, 'pl', 'Dostęp jest opłacony do']]) {
+    app.ctx.EggoCheckoutReturn.setLanguage(index);
+    const expected = new Date(expiresAt * 1000).toLocaleString(lang, { year:'numeric',month:'short',day:'numeric',hour:'2-digit',minute:'2-digit',timeZoneName:'short' });
+    assert.ok(app.el('access').textContent.includes(prefix));
+    assert.ok(app.el('access').textContent.includes(expected));
+  }
+  const forever = setup({ offer: 'permanent' }); await flush();
+  assert.equal(forever.el('title').textContent, 'EggO теперь твой — навсегда');
+  assert.equal(forever.el('access').textContent, '');
 });

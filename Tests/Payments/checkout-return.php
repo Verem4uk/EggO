@@ -57,6 +57,7 @@ ok($service->read('alice', ['sessionId'=>'cs_test_one'])['state'] === 'success',
 $session['status']='complete'; $record['purchase']=['offer'=>'subscription','expiresAt'=>time()+3600,'revoked'=>false];
 $ledger->grants=['subscriptionExpiresAt'=>$record['purchase']['expiresAt']];
 ok($service->read('alice', $input)['state'] === 'success', 'Subscription saved through paid period');
+ok($service->read('alice', $input)['expiresAt'] === $record['purchase']['expiresAt'], 'Return exposes actual verified paid-through time, never a guessed month');
 $record['purchase']=['offer'=>'permanent','revoked'=>false]; $ledger->grants=['permanent'=>true];
 ok($service->read('alice', $input)['state'] === 'success', 'Permanent access saved');
 echo "PASS: $checks checkout return checks; no network calls.\n";

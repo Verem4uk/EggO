@@ -28,6 +28,10 @@ mergeInto(LibraryManager.library, {
         return window.EggoAccount ? (window.EggoAccount.hasAccess(level) ? 1 : 0) : (level === 1 ? 1 : 0);
     },
 
+    BeginEggoLevel: function(level, requestId) {
+        if (window.EggoAccount) void window.EggoAccount.beginSession(level, requestId);
+    },
+
     RequestEggoRegistration: function() {
         if (window.EggoAccount) window.EggoAccount.requestRegistration();
         else console.error("EggO requires the EggOAccount WebGL template for sign-in.");

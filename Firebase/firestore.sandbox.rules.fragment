@@ -1,4 +1,5 @@
 // Merge INSIDE match /databases/{database}/documents in the CURRENT rules.
+// Requires shared startedPaidLevel/validLevelStart helpers from firestore.rules.
 // Preserve existing review rules. These rules never allow clients to write purchases.
 match /eggoSandboxUsers/{uid} {
   function sandboxOwner() { return request.auth != null && request.auth.uid == uid; }
@@ -24,8 +25,15 @@ match /eggoSandboxUsers/{uid} {
     && request.resource.data.completedLevel <= 7
     && request.resource.data.updatedAt == request.time
     && (request.resource.data.completedLevel == resource.data.completedLevel
-      || request.resource.data.completedLevel <= 2 || sandboxAccess(request.resource.data.completedLevel));
+      || request.resource.data.completedLevel <= 2 || sandboxAccess(request.resource.data.completedLevel)
+      || startedPaidLevel('eggoSandboxUsers', uid, request.resource.data.completedLevel));
   allow delete: if false;
+  match /levelStarts/{levelId} {
+    allow read: if sandboxOwner();
+    allow create, update: if sandboxOwner() && validLevelStart(levelId)
+      && sandboxAccess(request.resource.data.level);
+    allow delete: if false;
+  }
   match /purchases/{purchaseId} { allow read: if sandboxOwner(); allow write: if false; }
   match /entitlements/{entitlementId} { allow read: if sandboxOwner(); allow write: if false; }
 }

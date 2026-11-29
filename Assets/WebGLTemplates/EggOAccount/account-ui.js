@@ -136,6 +136,17 @@
     getLanguage: () => language,
     syncModal: notifyModal,
     hasAccess: level => store ? store.hasAccess(level) : level === 1,
+    beginSession: async function (level, requestId) {
+      const uid = lastState.uid;
+      const allowed = store ? await store.beginSession(level) : false;
+      if (uid === lastState.uid && !allowed) {
+        if (store && !store.hasAccess(level) && window.EggoPayments) window.EggoPayments.show(level);
+        else open();
+      }
+      if (unity && receiver) unity.SendMessage(receiver, "ReceiveLevelStart", JSON.stringify({
+        uid, level, requestId, allowed: allowed && uid === lastState.uid
+      }));
+    },
     saveProgress: level => store ? store.saveProgress(level) : Promise.resolve(false),
     requestRegistration: function () { requestedRegistration = true; open(); },
     setLanguage: function (index) {

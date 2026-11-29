@@ -4,7 +4,7 @@ const fs = require('node:fs');
 const vm = require('node:vm');
 const path = require('node:path');
 
-function setup() {
+function setup(options = {}) {
   const elements = new Map(), messages = [], closeEvents = [];
   function element(id) {
     if (!elements.has(id)) {
@@ -25,6 +25,7 @@ function setup() {
   const store = {
     subscribe(next) { subscriber = next; next(state); }, start() {},
     hasAccess(level) { return level === 1 || (state.ready && !!state.uid && level === 2); },
+    beginSession: options.beginSession || (async () => true),
     async signIn() { signIns++; }, async retry() {}, async saveProgress() {}, async signOut() {}
   };
   const context = {
@@ -126,4 +127,16 @@ test('closing Google dialog keeps checkout result modal in control of Unity inpu
   assert.deepEqual(app.messages.at(-1).slice(1), ['SetAccountModalOpen', '0']);
   assert.equal(app.account.returnToRoadMap(), true);
   assert.deepEqual(app.messages.at(-1), ['Controller', 'ContinueAfterCheckout']);
+});
+
+test('paid start acknowledgements include request and owner; account changes cannot authorize the next user', async () => {
+  const app = setup(); app.emit({ uid: 'alice', ready: true });
+  await app.account.beginSession(3, 41);
+  assert.equal(app.messages.at(-1)[1], 'ReceiveLevelStart');
+  assert.deepEqual(JSON.parse(app.messages.at(-1)[2]), { uid: 'alice', level: 3, requestId: 41, allowed: true });
+  let resolve;
+  const late = setup({ beginSession: () => new Promise(r => { resolve = r; }) });
+  late.emit({ uid: 'alice', ready: true }); const begin = late.account.beginSession(3, 42);
+  late.emit({ uid: 'bob', ready: true }); resolve(true); await begin;
+  assert.deepEqual(JSON.parse(late.messages.at(-1)[2]), { uid: 'alice', level: 3, requestId: 42, allowed: false });
 });

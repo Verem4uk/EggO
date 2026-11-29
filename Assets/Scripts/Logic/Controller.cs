@@ -42,6 +42,31 @@ public class Controller : MonoBehaviour
 
     private string AccountUid = "";
     private int PendingAccountLevel;
+    private int PendingStartLevel;
+    private int StartRequestId;
+    private int AuthorizedStartLevel;
+
+    [System.Serializable]
+    [UnityEngine.Scripting.Preserve]
+    private sealed class WebLevelStart
+    {
+        public string uid;
+        public int level;
+        public int requestId;
+        public bool allowed;
+    }
+
+    [UnityEngine.Scripting.Preserve]
+    public void ReceiveLevelStart(string json)
+    {
+        var result = JsonUtility.FromJson<WebLevelStart>(json);
+        if (result == null || result.requestId != StartRequestId || result.level != PendingStartLevel ||
+            result.uid != AccountUid) return;
+        PendingStartLevel = 0;
+        if (!result.allowed || CurrentScreen != ScreenState.RoadMap) return;
+        AuthorizedStartLevel = result.level;
+        PendingAccountLevel = result.level;
+    }
     private bool PendingCheckoutReturn;
     private bool KeyboardCaptureBeforeModal;
 
@@ -67,6 +92,14 @@ public class Controller : MonoBehaviour
         var state = JsonUtility.FromJson<WebAccountState>(json);
         if (state == null) return;
         bool changedUser = AccountUid != (state.uid ?? "");
+        if (changedUser || !state.ready)
+        {
+            // Keep a registration's queued free level while Auth is loading.
+            // Only an in-flight paid start belongs to the previous identity.
+            if (PendingStartLevel != 0 || AuthorizedStartLevel != 0) PendingAccountLevel = 0;
+            PendingStartLevel = AuthorizedStartLevel = 0;
+            StartRequestId++;
+        }
         AccountUid = state.uid ?? "";
         int previousLevel = Saver.GetLevel();
         Saver.InitLevel(Mathf.Clamp(state.completedLevel, 0, Levels.Length));
@@ -103,6 +136,7 @@ public class Controller : MonoBehaviour
         if (CurrentScreen != ScreenState.RoadMap)
         {
             PendingAccountLevel = 0;
+            AuthorizedStartLevel = 0;
             return;
         }
         int level = PendingAccountLevel;
@@ -175,6 +209,7 @@ public class Controller : MonoBehaviour
         if (AccountModalOpen || IsTransitioning || CurrentScreen != ScreenState.RoadMap ||
             levelIndex < 1 || levelIndex > Levels.Length) return;
 #if UNITY_WEBGL && !UNITY_EDITOR
+        if (PendingStartLevel != 0) return;
         if (levelIndex >= 2 && (!WebGLBridge.IsAccountReady() || !WebGLBridge.IsSignedIn()))
         {
             PendingAccountLevel = levelIndex;
@@ -182,7 +217,15 @@ public class Controller : MonoBehaviour
             WebGLBridge.RequestRegistration();
             return;
         }
-        bool canPlay = WebGLBridge.CanPlayLevel(levelIndex);
+        bool authorizedStart = AuthorizedStartLevel == levelIndex;
+        AuthorizedStartLevel = 0;
+        bool canPlay = authorizedStart || WebGLBridge.CanPlayLevel(levelIndex);
+        if (canPlay && levelIndex >= 3 && !authorizedStart)
+        {
+            PendingStartLevel = levelIndex;
+            WebGLBridge.BeginLevel(levelIndex, ++StartRequestId);
+            return;
+        }
 #else
         bool canPlay = levelIndex <= Saver.MaxAvailableLevel();
 #endif
@@ -231,6 +274,10 @@ public class Controller : MonoBehaviour
 
     public void BackToMenu()
     {
+#if UNITY_WEBGL && !UNITY_EDITOR
+        PendingStartLevel = AuthorizedStartLevel = PendingAccountLevel = 0;
+        StartRequestId++;
+#endif
         Configure();
         CancelTransition();
         ReleaseSession();

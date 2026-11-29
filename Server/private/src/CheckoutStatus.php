@@ -78,7 +78,7 @@ final class CheckoutStatus
                 'level_24h' => ($access['levelExpiresAt'][$purchase['level']] ?? 0) >= $purchase['expiresAt'],
                 default => false,
             };
-            return [...$result, 'state' => $fulfilled ? 'success' : 'pending'];
+            return [...$result, 'state' => $fulfilled ? 'success' : 'pending', 'expiresAt' => $purchase['expiresAt'] ?? 0];
         });
     }
 }

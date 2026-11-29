@@ -5,6 +5,21 @@ service cloud.firestore {
       return request.auth != null && request.auth.uid == uid;
     }
 
+
+    // A receipt authorizes saving progress only, never a new session or purchase.
+    function startedPaidLevel(collection, uid, level) {
+      let path = /databases/$(database)/documents/$(collection)/$(uid)/levelStarts/$(string(level));
+      return exists(path) && get(path).data.level == level;
+    }
+    function validLevelStart(levelId) {
+      return levelId in ['3', '4', '5', '6', '7']
+        && request.resource.data.keys().hasAll(['level', 'startedAt'])
+        && request.resource.data.keys().hasOnly(['level', 'startedAt'])
+        && request.resource.data.level is int
+        && string(request.resource.data.level) == levelId
+        && request.resource.data.startedAt == request.time;
+    }
+
     function paidAccess(uid, level) {
       let path = /databases/$(database)/documents/eggoUsers/$(uid)/entitlements/current;
       return exists(path) && (
@@ -33,9 +48,16 @@ service cloud.firestore {
         && request.resource.data.updatedAt == request.time
         && (request.resource.data.completedLevel == resource.data.completedLevel
           || request.resource.data.completedLevel <= 2
-          || paidAccess(uid, request.resource.data.completedLevel));
+          || paidAccess(uid, request.resource.data.completedLevel)
+          || startedPaidLevel('eggoUsers', uid, request.resource.data.completedLevel));
       allow delete: if false;
 
+      match /levelStarts/{levelId} {
+        allow read: if owner(uid);
+        allow create, update: if owner(uid) && validLevelStart(levelId)
+          && paidAccess(uid, request.resource.data.level);
+        allow delete: if false;
+      }
       match /purchases/{purchaseId} {
         allow read: if owner(uid);
         // Only the future trusted payment backend (Admin SDK) writes payments.
@@ -49,6 +71,7 @@ service cloud.firestore {
 
     match /reviews/{reviewId} { allow create, read: if true; allow update, delete: if false; }
 // Merge INSIDE match /databases/{database}/documents in the CURRENT rules.
+// Requires shared startedPaidLevel/validLevelStart helpers from firestore.rules.
 // Preserve existing review rules. These rules never allow clients to write purchases.
 match /eggoSandboxUsers/{uid} {
   function sandboxOwner() { return request.auth != null && request.auth.uid == uid; }
@@ -74,8 +97,15 @@ match /eggoSandboxUsers/{uid} {
     && request.resource.data.completedLevel <= 7
     && request.resource.data.updatedAt == request.time
     && (request.resource.data.completedLevel == resource.data.completedLevel
-      || request.resource.data.completedLevel <= 2 || sandboxAccess(request.resource.data.completedLevel));
+      || request.resource.data.completedLevel <= 2 || sandboxAccess(request.resource.data.completedLevel)
+      || startedPaidLevel('eggoSandboxUsers', uid, request.resource.data.completedLevel));
   allow delete: if false;
+  match /levelStarts/{levelId} {
+    allow read: if sandboxOwner();
+    allow create, update: if sandboxOwner() && validLevelStart(levelId)
+      && sandboxAccess(request.resource.data.level);
+    allow delete: if false;
+  }
   match /purchases/{purchaseId} { allow read: if sandboxOwner(); allow write: if false; }
   match /entitlements/{entitlementId} { allow read: if sandboxOwner(); allow write: if false; }
 }

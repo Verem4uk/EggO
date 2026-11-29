@@ -33,6 +33,19 @@
       signOut: () => auth.signOut(),
       ensureProfile: updateProgress,
       saveProgress: updateProgress,
+      beginSession: async function (uid, requestedLevel) {
+        if (!Number.isInteger(requestedLevel) || requestedLevel < 3 || requestedLevel > 7) throw new Error("invalid-level");
+        const user = profile(uid);
+        return db.runTransaction(async transaction => {
+          // Transactions require an online read. Rules check the entitlement at
+          // commit time, so an old cached grant cannot authorize a new start.
+          await transaction.get(user.collection("entitlements").doc("current"));
+          transaction.set(user.collection("levelStarts").doc(String(requestedLevel)), {
+            level: requestedLevel, startedAt: timestamp()
+          });
+          return true;
+        });
+      },
       watchProgress: (uid, next, error) => profile(uid).onSnapshot(snapshot => {
         if (!snapshot.exists) { error(new Error("Profile is missing")); return; }
         next(normalLevel(snapshot.data().completedLevel));
