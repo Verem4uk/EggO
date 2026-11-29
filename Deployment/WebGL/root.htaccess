@@ -1,0 +1,11 @@
+# EggO player directory only (/www/EggO), not the hosting root.
+DirectoryIndex index.html
+<IfModule mod_headers.c>
+  Header unset Cross-Origin-Opener-Policy
+  Header unset Cross-Origin-Embedder-Policy
+  Header always set Cross-Origin-Opener-Policy "same-origin-allow-popups"
+  Header always set Cross-Origin-Embedder-Policy "unsafe-none"
+  <FilesMatch "\.(html|js|css)$">
+    Header set Cache-Control "no-cache"
+  </FilesMatch>
+</IfModule>

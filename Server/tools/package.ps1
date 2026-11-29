@@ -16,7 +16,7 @@ Copy-Item -LiteralPath (Join-Path $paymentRepositoryRoot 'Firebase/stripe-produc
 Get-ChildItem -LiteralPath (Join-Path $paymentServerRoot 'public') -Force | ForEach-Object {
     Copy-Item -LiteralPath $_.FullName -Destination $paymentPublic -Recurse
 }
-foreach ($paymentAsset in @('firebase-config.js', 'analytics-config.js', 'analytics.js', 'analytics-ui.js', 'account-store.js', 'firebase-backend.js', 'account-ui.js', 'account.css', 'payments.js', 'checkout-return.js', 'coffee-assets', 'registration-character.png', 'payment-character.png')) {
+foreach ($paymentAsset in @('build-config.js', 'firebase-config.js', 'analytics-config.js', 'analytics.js', 'analytics-ui.js', 'account-store.js', 'firebase-backend.js', 'account-ui.js', 'account.css', 'payments.js', 'checkout-return.js', 'coffee-assets')) {
     Copy-Item -LiteralPath (Join-Path $paymentRepositoryRoot ('Assets/WebGLTemplates/EggOAccount/' + $paymentAsset)) -Destination $paymentPublic -Recurse
 }
 if (Test-Path -LiteralPath (Join-Path $paymentPrivate 'config.php')) { throw 'Unexpected private configuration in package.' }

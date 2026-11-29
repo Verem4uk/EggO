@@ -1,0 +1,12 @@
+# Precompressed Unity files. Based on Unity's Apache configuration examples.
+<IfModule mod_mime.c>
+  RemoveType .br .gz
+  AddEncoding br .br
+  AddEncoding gzip .gz
+  AddType application/wasm .wasm .wasm.br .wasm.gz
+  AddType application/javascript .js .js.br .js.gz
+  AddType application/octet-stream .data .data.br .data.gz
+</IfModule>
+<IfModule mod_setenvif.c>
+  SetEnvIfNoCase Request_URI "\.(br|gz)$" no-gzip=1 no-brotli=1
+</IfModule>

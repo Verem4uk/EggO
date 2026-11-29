@@ -191,3 +191,25 @@ fixture identity and cleans its documents/account afterward. It uses no Stripe
 transactions. On 2026-11-29, all 29 checks passed against the published rules,
 covering both namespaces, expiry completion, rejected new starts, forged start
 timestamps, next-level denials and cross-account reads.
+
+## Upcoming sandbox WebGL build
+
+The owner runs the player build in Unity. The selected target is WebGL with the
+EggOAccount template and MainScene. build-config.js loads before account/payment/
+analytics initialization and explicitly enables sandbox purchases and sandbox
+analytics. The sandbox reads eggoSandboxUsers; debug events stay out of real
+Analytics reports. Google sign-in and progress remain usable without analytics
+consent. Live payment activation is a separate release.
+
+Addressables is explicitly set to BuildWithPlayer, so the normal player build
+also builds its content. Publish the generated ServerData/WebGL catalog/bundles
+to /EggO/Assets/WebGL along with the full player output. This content is separate
+from the PHP package under Server/dist.
+
+Tools → EggO → Check sandbox build validates configuration without building.
+The same checks run automatically before WebGL builds. After a successful build,
+the postprocessor copies the project-scoped Apache configuration into the output
+root and Build/.htaccess, including Brotli/gzip MIME/encoding and popup-compatible
+headers for the non-threaded player. Upload these generated hidden files too.
+No publishing happens automatically. Actual HTTP headers and Google sign-in are
+verified on OVH after deployment; local checks do not establish hosted behavior.
