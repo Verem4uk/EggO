@@ -5,13 +5,11 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>{{{ PRODUCT_NAME }}}</title>
   <link rel="stylesheet" href="account.css">
+  <link rel="stylesheet" href="loading.css">
   <style>
     html, body { margin: 0; width: 100%; height: 100%; overflow: hidden; background: #000; }
     #unity-container { position: fixed; inset: 0; width: 100%; height: 100%; height: 100dvh; }
     #unity-canvas { display: block; width: 100%; height: 100%; background: #000; touch-action: none; }
-    #unity-loading { position: absolute; inset: 0; display: grid; place-content: center; color: #fff; font: 16px Arial; }
-    #unity-loading[hidden] { display: none; }
-    #unity-progress { width: min(280px, 75vw); }
     #unity-warning { position: absolute; bottom: 10px; left: 10px; right: 10px; color: #fff; background: #8c2525; font: 14px Arial; }
     #unity-warning:empty { display: none; }
   </style>
@@ -19,13 +17,17 @@
 <body>
   <main id="unity-container">
     <canvas id="unity-canvas" tabindex="-1"></canvas>
-    <div id="unity-loading"><span>EggO</span><progress id="unity-progress" max="1" value="0"></progress></div>
+    <div id="unity-loading">
+      <img id="unity-loading-logo" src="loading-assets/logo.png" alt="" draggable="false">
+      <div id="unity-loading-egg"><img src="loading-assets/egg.png" alt="" draggable="false"></div>
+      <div id="unity-progress" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">0%</div>
+    </div>
     <div id="unity-warning" role="alert"></div>
-    <button id="eggo-account-button" type="button">My EggO</button>
     <dialog id="eggo-account-dialog" aria-labelledby="eggo-account-title" aria-describedby="eggo-account-description">
-      <img id="eggo-account-character" src="coffee-assets/coffee0.png" alt="" width="250" height="200">
+      <img id="eggo-account-character" src="coffee-assets/account-character.png" alt="" width="250" height="200">
       <h2 id="eggo-account-title">Your EggO</h2>
       <p id="eggo-account-description"></p>
+    <p id="eggo-account-login-hint"></p>
       <p id="eggo-account-status" role="status"></p>
       <p id="eggo-account-access"></p>
       <p id="eggo-account-error" role="alert"></p>
@@ -36,6 +38,7 @@
     </dialog>
   </main>
 
+  <script src="loading.js"></script>
   <!-- Same pinned SDK family as the existing Coffee pages. -->
   <script src="build-config.js"></script>
   <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-app-compat.js"></script>
@@ -44,7 +47,6 @@
   <script src="firebase-config.js"></script>
   <script src="analytics-config.js"></script>
   <script src="analytics.js"></script>
-  <script src="analytics-ui.js"></script>
   <script src="account-store.js"></script>
   <script src="firebase-backend.js"></script>
   <script src="account-ui.js"></script>
@@ -88,9 +90,9 @@
     };
     loader.onload = () => {
       createUnityInstance(canvas, config, progress => {
-        document.getElementById("unity-progress").value = progress;
+        window.EggoLoading.progress(progress);
       }).then(instance => {
-        document.getElementById("unity-loading").hidden = true;
+        window.EggoLoading.complete();
         window.EggoAccount.attachUnity(instance);
         if (window.EggoAnalytics) EggoAnalytics.track("game_loaded", { elapsed_ms: performance.now() - loadStartedAt });
         canvas.addEventListener("pointerdown", function () {

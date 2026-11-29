@@ -33,6 +33,12 @@ public static class WebGLBridge
     private static extern void RequestEggoRegistration();
 
     [DllImport("__Internal")]
+    private static extern void OpenEggoAccount();
+
+    [DllImport("__Internal")]
+    private static extern void SetEggoPointerCursor(int hand);
+
+    [DllImport("__Internal")]
     private static extern void SaveEggoLevel(int level);
 
     [DllImport("__Internal")]
@@ -50,6 +56,8 @@ public static class WebGLBridge
     public static bool CanPlayLevel(int level) => CanPlayEggoLevel(level) == 1;
     public static void BeginLevel(int level, int requestId) => BeginEggoLevel(level, requestId);
     public static void RequestRegistration() => RequestEggoRegistration();
+    public static void OpenAccount() => OpenEggoAccount();
+    public static void SetPointerCursor(bool hand) => SetEggoPointerCursor(hand ? 1 : 0);
     public static void SaveLevel(int level) => SaveEggoLevel(level);
     public static void SetAccountLanguage(int index) => SetEggoAccountLanguage(index);
     public static void ShowPayments(int level) => ShowEggoPayments(level);
@@ -93,6 +101,8 @@ public static class WebGLBridge
     public static bool CanPlayLevel(int level) => level <= Saver.MaxAvailableLevel();
     public static void BeginLevel(int level, int requestId) { }
     public static void RequestRegistration() { }
+    public static void OpenAccount() { }
+    public static void SetPointerCursor(bool hand) { }
     public static void SaveLevel(int level) { }
     public static void SetAccountLanguage(int index) { }
     public static void ShowPayments(int level) { }

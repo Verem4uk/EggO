@@ -2,8 +2,9 @@
 [CmdletBinding()]
 param(
     [Parameter(Mandatory)][string]$PackageDirectory,
-    [string]$PreviousPackage = "$PSScriptRoot/../../Server/dist/ovh-sandbox-20261128-161304",
+    [string]$PreviousPackage = "$PSScriptRoot/../../Server/dist/ovh-sandbox-20261129-184217",
     [switch]$Configure,
+    [switch]$ConfigureAnalytics,
     [switch]$CheckoutEnabled
 )
 $ErrorActionPreference = 'Stop'
@@ -37,9 +38,23 @@ foreach ($file in $changed) {
         if ((Get-FileHash $copy -Algorithm SHA256).Hash.ToLowerInvariant() -cne $prior[$file.Remote].SHA256) {
             throw 'Remote source changed since the last verified deployment.'
         }
+        Remove-Item -LiteralPath $copy
     }
 }
 $ordered = @($changed | Sort-Object @{Expression = { $_.Remote.EndsWith('/bootstrap.php') }}, Remote)
+$newDirectories = @($changed | ForEach-Object {
+    $directory = $_.Remote.Substring(0, $_.Remote.LastIndexOf('/'))
+    while ($directory -cne $paymentSettings.PrivateRoot -and $directory -cne $paymentSettings.PublicRoot) {
+        if (!(Test-EggORemotePath $directory)) { throw 'Unexpected upload directory.' }
+        $directory
+        $directory = $directory.Substring(0, $directory.LastIndexOf('/'))
+    }
+} | Sort-Object Length, { $_ } -Unique)
+foreach ($directory in $newDirectories) {
+    if (!(Invoke-EggOSftp @(('ls ' + (Quote-EggOSftp $directory))) $work -AllowMissing)) {
+        [void](Invoke-EggOSftp @(('mkdir ' + (Quote-EggOSftp $directory))) $work)
+    }
+}
 Write-Output ('Updating sandbox files: ' + $ordered.Count)
 [void](Invoke-EggOSftp @($ordered | ForEach-Object { 'put ' + (Quote-EggOSftp $_.Local) + ' ' + (Quote-EggOSftp $_.Remote) }) $work -TimeoutSeconds 300)
 $commands = @()
@@ -62,6 +77,14 @@ if ($Configure) {
         ('chmod 600 ' + (Quote-EggOSftp ($paymentSettings.PrivateRoot + '/firebase-service-account.json'))),
         ('put ' + (Quote-EggOSftp $privateConfig) + ' ' + (Quote-EggOSftp ($paymentSettings.PrivateRoot + '/config.php'))),
         ('chmod 600 ' + (Quote-EggOSftp ($paymentSettings.PrivateRoot + '/config.php')))
+    ) $work)
+}
+if ($ConfigureAnalytics) {
+    $privateAnalytics = Join-Path $paymentRepository 'Server/private/var/deploy/analytics-config.php'
+    if (!(Test-Path -LiteralPath $privateAnalytics)) { throw 'Prepared private analytics configuration is missing.' }
+    [void](Invoke-EggOSftp @(
+        ('put ' + (Quote-EggOSftp $privateAnalytics) + ' ' + (Quote-EggOSftp ($paymentSettings.PrivateRoot + '/analytics-config.php'))),
+        ('chmod 600 ' + (Quote-EggOSftp ($paymentSettings.PrivateRoot + '/analytics-config.php')))
     ) $work)
 }
 foreach ($root in @($paymentSettings.PrivateRoot, $paymentSettings.PublicRoot)) {

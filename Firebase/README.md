@@ -213,3 +213,26 @@ root and Build/.htaccess, including Brotli/gzip MIME/encoding and popup-compatib
 headers for the non-threaded player. Upload these generated hidden files too.
 No publishing happens automatically. Actual HTTP headers and Google sign-in are
 verified on OVH after deployment; local checks do not establish hosted behavior.
+
+## Session completion navigation
+
+SessionView routes exhausted questions, the finish button and empty finish routes
+to Controller.ReturnToRoadMap. The legacy GoToCoffeeScreen callback redirects
+to the map too, so old serialized callbacks cannot expose the donation screen.
+Completion/save conditions remain in Session and SessionCoordinator. Registration
+and purchases are requested only when attempting to start a level. This C# change
+requires rebuilding the WebGL player. SessionExitFlowAudit.Run exercises actual
+level 1 and level 3 completion through Next, Finish and the legacy callback.
+
+## Floating controls removed
+
+The player no longer renders a floating account button or Statistics button/panel.
+The existing EggO0 character on the level map opens EggoAccount.open() through
+Controller.OpenAccount and the WebGL bridge, without a separate text button.
+The registration dialog uses the same character and explains this entry point in
+English, Polish and Russian. The native character button requires a new player build. Level-gated
+Google registration remains functional and can reopen after closing. The standalone
+server sandbox diagnostic page retains its account button for testing. Statistics
+are default-on in the public preset, with prior explicit opt-outs respected; the
+payment and analytics environments remain sandbox. Existing player HTML/CSS/JS
+under Build/EggOWeb were updated locally too; no upload was performed.

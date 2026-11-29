@@ -2,6 +2,17 @@ const { test } = require('node:test');
 const assert = require('node:assert/strict');
 const { createTracker, campaignFromUrl, campaignUrl } = require('../../Assets/WebGLTemplates/EggOAccount/analytics.js');
 
+test('default-on analytics still respects a previously saved opt-out', async () => {
+  let starts = 0, sends = 0;
+  const tracker = createTracker({ enabled:true, environment:'live', measurementId:'G-TEST123', requireConsent:false }, {
+    storage:{getItem:()=> 'denied',setItem(){}}, location:{hostname:'verlema.life'},
+    start(){starts++},emit(){sends++}
+  });
+  tracker.track('game_loaded');
+  assert.equal(tracker.getConsent(),'denied'); assert.equal(starts,0); assert.equal(sends,0);
+  assert.equal(await tracker.checkoutContext(),null);
+});
+
 test('exit feedback reports only approved reasons and context, never the comment text', () => {
   const app = setup(); app.tracker.setConsent('granted');
   app.tracker.track('exit_feedback_view', {entry_point:'paywall_close',level:5});

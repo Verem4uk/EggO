@@ -198,7 +198,7 @@ retention for audit records/caches and quota monitoring before a public launch.
 ## Analytics implementation
 
 See [Analytics/README.md](../Analytics/README.md) for the event funnel, Firebase SDK,
-opt-in statistics, UTM naming and verified purchase/refund reporting. Reporting
+usage statistics, UTM naming and verified purchase/refund reporting. Reporting
 starts only after the access commit and has its own retry queue. Its optional
 secret lives in ignored private `analytics-config.php`; packages contain only the
 example. Sandbox requests use only Google's validation endpoint and never add
@@ -246,3 +246,24 @@ browsers. Local previews/mock tests do not replace that browser payment check.
 Subscription checkout status now returns expiresAt from the verified Stripe paid
 period. The success dialog formats that actual timestamp in the selected game
 language and local timezone; it never invents a month from the return date.
+
+## Last verified sandbox deployment — 2026-11-29
+
+OVH API/private code is deployed from `ovh-sandbox-20261129-184217`. Its predecessor
+was `ovh-sandbox-20261129-182836`; changed files were read back and SHA256 verified.
+Existing Stripe/Firebase runtime credentials were preserved. Private analytics is
+enabled for sandbox validation only, using the owner's existing Measurement
+Protocol configuration; it never submits sandbox revenue into real reports.
+
+Hosted checks passed for all three Checkout creations/cancellations, actual
+test-card subscription invoice webhook fulfillment, account/portal endpoints,
+ownership denials and refund revocation. The temporary Auth identity was removed
+and the test subscription cancelled. Test-only Stripe/ledger audit records remain.
+The test uses Stripe's payment API for the subscription; typing a card into the
+hosted Checkout UI and completing the browser return remains a manual check.
+
+The published player loaded in an isolated Chrome profile without runtime errors.
+Registration reopened after closing; paywall opened; exit feedback showed its
+three choices once per tab; guest level 1 was allowed and level 3 denied. Actual
+Google account popup completion still needs the owner's browser check. Production
+payments and real Analytics report ingestion remain outside this sandbox release.

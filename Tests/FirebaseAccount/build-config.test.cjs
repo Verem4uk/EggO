@@ -10,6 +10,8 @@ test('the actual WebGL template enables sandbox payments before account and anal
   const scripts = [...html.matchAll(/<script\s+src="([^"]+)"/g)].map(match => match[1]);
   const configIndex = scripts.indexOf('build-config.js');
   assert.ok(configIndex >= 0);
+  assert.equal(scripts.includes('analytics-ui.js'), false);
+  assert.equal(html.includes('id="eggo-account-button"'), false);
   for (const file of ['analytics-config.js', 'analytics.js', 'firebase-backend.js', 'account-ui.js', 'payments.js', 'checkout-return.js']) {
     assert.ok(scripts.indexOf(file) > configIndex, file + ' must load after the build preset');
   }
@@ -31,7 +33,8 @@ test('the shipped preset uses sandbox profiles and never sends analytics into pr
   assert.equal(context.EGGO_PAYMENTS_CONFIG.enabled, true);
   assert.equal(context.EGGO_PAYMENTS_CONFIG.environment, 'sandbox');
   assert.equal(context.EGGO_ANALYTICS_CONFIG.environment, 'sandbox');
-  assert.equal(context.EGGO_ANALYTICS_CONFIG.requireConsent, true);
+  assert.equal(context.EGGO_ANALYTICS_CONFIG.requireConsent, false);
+  assert.equal(context.EggoAnalytics.getConsent(), 'granted');
   const backend = context.EggoFirebaseBackend.createBackend({ firestore: { FieldValue: {} } }, {
     auth: () => ({}), firestore: () => ({ collection(name) {
       selectedCollection = name; return {doc:() => ({onSnapshot(){}})};
@@ -39,7 +42,7 @@ test('the shipped preset uses sandbox profiles and never sends analytics into pr
   }, context.EGGO_PAYMENTS_CONFIG);
   backend.watchProgress('test-user', () => {}, () => {});
   assert.equal(selectedCollection, 'eggoSandboxUsers');
-  context.EggoAnalytics.setLanguage(2); context.EggoAnalytics.setConsent('granted');
+  context.EggoAnalytics.setLanguage(2);
   context.EggoAnalytics.track('game_loaded');
   assert.equal(context.EggoAnalytics.getDebugEvents().at(-1).params.app_environment, 'sandbox');
   assert.equal(network, 0);

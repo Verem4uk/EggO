@@ -16,6 +16,19 @@ public static class RegistrationFlowAudit
             var scene = EditorSceneManager.OpenScene("Assets/Scenes/MainScene.unity");
             var points = scene.GetRootGameObjects().SelectMany(root => root.GetComponentsInChildren<PointMap>(true)).ToArray();
             var flags = BindingFlags.Instance | BindingFlags.NonPublic;
+            var character = scene.GetRootGameObjects()
+                .SelectMany(root => root.GetComponentsInChildren<Image>(true))
+                .Single(image => image.sprite != null &&
+                    AssetDatabase.GetAssetPath(image.sprite) == "Assets/Graphics/EggOCharacter/EggO0.png");
+            var accountButton = character.GetComponent<Button>();
+            if (accountButton == null || !accountButton.interactable || !character.raycastTarget ||
+                accountButton.targetGraphic != character ||
+                accountButton.GetComponentInParent<RoadMapScreen>() == null ||
+                accountButton.onClick.GetPersistentEventCount() != 1 ||
+                accountButton.onClick.GetPersistentTarget(0) is not Controller ||
+                accountButton.onClick.GetPersistentMethodName(0) != "OpenAccount")
+                throw new InvalidOperationException("Map character must open the account through Controller.OpenAccount.");
+            Debug.Log("PASS: existing map character is the account button, with its original sprite and serialized callback.");
             foreach (int level in new[] { 2, 3 })
             {
                 var levelPoint = points.Single(point => (int)typeof(PointMap).GetField("ID", flags).GetValue(point) == level);

@@ -76,7 +76,7 @@ public class SessionView : MonoBehaviour
         CurrentQuestion = Session.GetQuestion();
         if (CurrentQuestion == null)
         {
-            Controller.GoToCoffeeScreen();
+            Controller.ReturnToRoadMap();
             return;
         }
         DisplayQuestion();
@@ -193,7 +193,7 @@ public class SessionView : MonoBehaviour
         if (Session == null) return;
         if (Session.IsTheLastQuestion())
         {
-            Controller.GoToCoffeeScreen();
+            Controller.ReturnToRoadMap();
             return;
         }
         if (Session.IsFinishing) return;
@@ -207,7 +207,7 @@ public class SessionView : MonoBehaviour
         CurrentQuestion = Session.Interupt();
         if (CurrentQuestion == null)
         {
-            Controller.GoToCoffeeScreen();
+            Controller.ReturnToRoadMap();
             return;
         }
         DisplayQuestion();

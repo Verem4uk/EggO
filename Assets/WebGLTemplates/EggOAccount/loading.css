@@ -1,0 +1,52 @@
+#unity-loading {
+  position: absolute;
+  inset: 0;
+  z-index: 10;
+  overflow: hidden;
+  background: #444;
+  color: #eee;
+  opacity: 1;
+  transition: opacity 180ms ease;
+  --egg-growth: .55;
+}
+#unity-loading[hidden] { display: none; }
+#unity-loading.is-ready { opacity: 0; }
+#unity-loading-logo {
+  position: absolute;
+  left: 50%;
+  top: var(--logo-top);
+  width: var(--logo-width);
+  height: var(--logo-height);
+  transform: translateX(-50%);
+}
+#unity-loading-egg {
+  position: absolute;
+  left: 50%;
+  top: var(--egg-top);
+  width: var(--egg-width);
+  height: var(--egg-height);
+  overflow: hidden;
+  transform: translate(-50%, -50%) scale(var(--egg-growth));
+  transition: transform 250ms ease-out;
+}
+/* Match the sprite rectangle used by Unity, without making a second edited PNG. */
+#unity-loading-egg img {
+  position: absolute;
+  width: 117.096018735%;
+  height: 106.837606838%;
+  left: -8.430913349%;
+  top: -1.709401709%;
+}
+#unity-progress {
+  position: absolute;
+  left: 0;
+  top: var(--percent-top);
+  width: 100%;
+  text-align: center;
+  font: var(--percent-size) Arial, sans-serif;
+  font-variant-numeric: tabular-nums;
+}
+#unity-warning { z-index: 11; }
+@media (prefers-reduced-motion: reduce) {
+  #unity-loading, #unity-loading-egg { transition: none; }
+}

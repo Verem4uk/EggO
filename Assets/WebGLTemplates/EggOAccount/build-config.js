@@ -7,5 +7,5 @@ window.EGGO_PAYMENTS_CONFIG = Object.freeze({
 window.EGGO_ANALYTICS_CONFIG = Object.freeze({
   enabled: true,
   environment: "sandbox",
-  requireConsent: true
+  requireConsent: false
 });

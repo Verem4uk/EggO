@@ -56,8 +56,8 @@ public sealed class SandboxBuildPreflight : IPreprocessBuildWithReport, IPostpro
             Require(Array.IndexOf(scripts, consumer) > configIndex, "Load build-config.js before " + consumer);
         var config = File.ReadAllText(root + "build-config.js");
         Require(Regex.Matches(config, "environment:\\s*\"sandbox\"").Count == 2 && !config.Contains("\"live\""), "This build must use sandbox for payments and analytics.");
-        Require(Regex.Matches(config, "enabled:\\s*true").Count == 2 && config.Contains("requireConsent: true"), "Enable sandbox purchases and consent-aware test analytics.");
-        foreach (string asset in new[] { "coffee-assets/coffee0.png", "coffee-assets/coffee1.png", "account.css", "coffee-assets/sad.png", "coffee-assets/Coffee.mp3" })
+        Require(Regex.Matches(config, "enabled:\\s*true").Count == 2 && config.Contains("requireConsent: false"), "Enable sandbox purchases and default-on test analytics.");
+        foreach (string asset in new[] { "loading.css", "loading-assets/logo.png", "loading-assets/egg.png", "coffee-assets/account-character.png", "coffee-assets/coffee0.png", "coffee-assets/coffee1.png", "account.css", "coffee-assets/sad.png", "coffee-assets/Coffee.mp3" })
             Require(File.Exists(root + asset), "Missing modal asset: " + asset);
         for (int i = 1; i <= 5; i++) Require(File.Exists(root + "coffee-assets/coffee" + i + ".png"), "Missing coffee frame " + i);
         foreach (string file in Directory.GetFiles(root, "*", SearchOption.AllDirectories))

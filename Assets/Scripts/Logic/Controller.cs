@@ -203,6 +203,13 @@ public class Controller : MonoBehaviour
         StartTransition(sequence, ScreenState.RoadMap);
     }
 
+    public void OpenAccount()
+    {
+        if (AccountModalOpen || IsTransitioning || CurrentScreen != ScreenState.RoadMap) return;
+        WebGLBridge.SetAccountLanguage(Root.GetLanguageIndex());
+        WebGLBridge.OpenAccount();
+    }
+
     public void PlaySession(int levelIndex)
     {
         Configure();
@@ -262,14 +269,25 @@ public class Controller : MonoBehaviour
 
     public void GoToCoffeeScreen()
     {
+        // Preserve old serialized UnityEvent callbacks without showing donation UI.
+        ReturnToRoadMap();
+    }
+
+    public void ReturnToRoadMap()
+    {
+#if UNITY_WEBGL && !UNITY_EDITOR
+        PendingStartLevel = AuthorizedStartLevel = PendingAccountLevel = 0;
+        StartRequestId++;
+#endif
         Configure();
         CancelTransition();
         ReleaseSession();
-        SetScreens(ScreenState.Coffee);
-        Background.ToggleColor(Color.white);
+        SetScreens(ScreenState.RoadMap);
+        Background.ToggleColor();
         AudioController.Stop();
-        if (CoffeeFade != null)
-            StartTransition(CoffeeFade.ShowSequence(enableInput: false), ScreenState.Coffee);
+        var sequence = RoadMap.ShowSequence(Saver.GetLevel());
+        sequence.Join(SharedButtons.DOFade(1f, buttonsFadeDuration).SetEase(Ease.Linear));
+        StartTransition(sequence, ScreenState.RoadMap);
     }
 
     public void BackToMenu()
@@ -344,20 +362,6 @@ public class Controller : MonoBehaviour
         WebGLBridge.SetAccountLanguage(index);
         SessionView.ChangeLanguage();
         RoadMap.UpdateTexts();
-    }
-
-    public void ClearPrefs()
-    {
-#if UNITY_WEBGL && !UNITY_EDITOR
-        // This legacy debug control must not erase account identity or reset
-        // earned cloud progress; account deletion is a separate future flow.
-        Debug.Log("[EggO] Cloud account progress cannot be reset through local preferences.", this);
-        return;
-#else
-        int previousLevel = Saver.GetLevel();
-        Saver.Clear();
-        Debug.Log($"[EggO] Progress reset: level {previousLevel} -> {Saver.GetLevel()}. Local preferences cleared.", this);
-#endif
     }
 
     private void ReleaseSession()

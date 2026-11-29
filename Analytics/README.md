@@ -24,11 +24,12 @@ Protocol is trusted PHP purchase/refund reporting into that same property.
 - `live` additionally requires the exact verlema.life/www.verlema.life host and a
   configured measurement ID. Select this explicitly in `analytics-config.js` for
   the reviewed release, after checking the existing Firebase web stream.
-- Optional statistics require consent; declining does not affect Google sign-in,
-  progress, purchases or level access. Consent controls follow the game's ENG/PL/RU
-  setting. The preference can be changed through the small Statistics control.
-- Only consented users enter the analytics funnel. Do not interpret its counts
-  as the total number of all visitors. Stripe/Firestore remain the payment truth.
+- Usage statistics are enabled by default by the owner's 2026-11-29 decision.
+  The floating Statistics button and consent panel were removed; future placement
+  of statistics information/settings will be designed separately. A previously
+  saved opt-out is still honored. Collection never gates sign-in or play.
+- Analytics counts exclude opted-out visitors and blocked requests. Stripe and
+  Firestore remain the payment truth. Sandbox still never sends real GA reports.
 - Strict allowlists omit answers, questions, names, email, Firebase UID, bearer
   tokens and arbitrary error text. URLs are sent without query/fragment. Referrers
   use only their origin. UTM values are restricted to campaign slugs.

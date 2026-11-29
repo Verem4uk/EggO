@@ -51,8 +51,20 @@ try {
         }
         return $response;
     };
+    $stage = 'hosted_return_cancellation';
+    foreach (['level_24h' => 3, 'subscription' => null, 'permanent' => null] as $offer => $level) {
+        $created = $hosted('checkout', ['offer' => $offer, 'level' => $level, 'requestId' => bin2hex(random_bytes(16)), 'locale' => 'ru']);
+        $checkoutId = $created['checkoutSessionId'];
+        $pending = $hosted('checkout-status', ['sessionId' => $checkoutId, 'cancel' => false]);
+        if ($pending['state'] !== 'pending' || $pending['offer'] !== $offer || $pending['level'] !== $level) throw new RuntimeException('Pending return mismatch');
+        $cancelled = $hosted('checkout-status', ['sessionId' => $checkoutId, 'cancel' => true]);
+        if ($cancelled['state'] !== 'cancelled') throw new RuntimeException('Cancelled return mismatch');
+        $checkoutId = null;
+        echo "PASS: hosted $offer Checkout created and cancelled; no false success or charge.\n";
+    }
     $stage = 'hosted_checkout';
-    $result = $hosted('checkout', ['offer' => 'subscription', 'requestId' => bin2hex(random_bytes(16)), 'locale' => 'ru']);
+    $result = $hosted('checkout', ['offer' => 'subscription', 'requestId' => bin2hex(random_bytes(16)), 'locale' => 'ru',
+        'analytics' => ['consent' => true, 'clientId' => '9999.' . time(), 'sessionId' => (string)time()]]);
     if (($result['environment'] ?? '') !== 'sandbox' || !str_starts_with($result['checkoutSessionId'] ?? '', 'cs_test_')) { throw new RuntimeException('Wrong Checkout mode'); }
     $checkoutId = $result['checkoutSessionId'];
     $session = $stripe->checkout->sessions->retrieve($checkoutId, ['expand' => ['line_items']]);

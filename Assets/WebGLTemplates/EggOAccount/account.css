@@ -1,10 +1,3 @@
-#eggo-account-button {
-  position: absolute; top: max(10px, env(safe-area-inset-top));
-  right: max(10px, env(safe-area-inset-right)); z-index: 5;
-  border: 1px solid #333; border-radius: 20px; padding: 9px 14px;
-  background: #fff; color: #222; font: 14px Arial, sans-serif; cursor: pointer;
-}
-#eggo-account-button[data-sync="pending"]::after { content: " •"; color: #986213; }
 #eggo-account-dialog {
   box-sizing: border-box; width: min(420px, calc(100% - 32px)); max-height: 85dvh;
   padding: 28px; border: 1px solid #ccc; border-radius: 18px;
@@ -30,8 +23,9 @@
 }
 #eggo-account-character {
   display: block; width: 250px; max-width: 100%; height: 200px; margin: 0 auto 10px;
-  object-fit: cover; object-position: center 72%; border-radius: 20px;
+  object-fit: contain;
 }
+#eggo-account-login-hint { color: #737567; font-size: 13px; line-height: 1.5; }
 #eggo-account-dialog[data-mode="guest"] h2 { font-size: 29px; line-height: 1.15; letter-spacing: -.7px; }
 #eggo-account-dialog[data-mode="guest"] #eggo-account-description { color: #616357; font-size: 15px; line-height: 1.6; }
 #eggo-account-dialog p:empty { display: none; }
@@ -81,18 +75,6 @@
   #eggo-payment-choices .eggo-offer-name, #eggo-payment-choices .eggo-offer-price { font-size: 14px; }
 }
 @media (max-height: 740px) { #eggo-payment-character { width: 150px; height: 105px; } }
-#eggo-analytics-consent {
-  position: absolute; z-index: 15; bottom: max(12px, env(safe-area-inset-bottom)); left: 12px;
-  box-sizing: border-box; width: min(370px, calc(100% - 24px)); padding: 18px;
-  border: 1px solid #dcdccf; border-radius: 18px; background: #fffefa; color: #292c22; font: 14px/1.5 Arial,sans-serif;
-  box-shadow: 0 8px 30px rgb(0 0 0 / 18%);
-}
-#eggo-analytics-consent p { margin: 8px 0 12px; }
-#eggo-analytics-consent button { padding: 9px 14px; margin-right: 8px; border: 1px solid #aaa; border-radius: 9px; background: #fffefa; color: #292c22; cursor: pointer; }
-#eggo-analytics-consent button:first-of-type { background: #292c22; color: #fffefa; border-color: #292c22; }
-#eggo-analytics-settings { position: absolute; bottom: max(8px, env(safe-area-inset-bottom)); right: 10px; z-index: 6; border: 0; border-radius: 8px; background: #fffefa; color: #616357; padding: 5px 8px; font: 11px Arial,sans-serif; cursor: pointer; }
-#eggo-analytics-consent[hidden], #eggo-analytics-settings[hidden] { display: none; }
-
 #eggo-result-dialog {
   box-sizing: border-box; width: min(430px, calc(100% - 28px)); max-height: 92dvh;
   padding: 22px 28px; border: 1px solid #e3e0d7; border-radius: 28px;

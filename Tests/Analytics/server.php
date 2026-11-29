@@ -7,6 +7,11 @@ function verify(bool $condition, string $message): void { global $checks; $check
 $now = time();
 $context = AnalyticsContext::parse(['consent' => true, 'clientId' => '123.456', 'sessionId' => '123456']);
 verify($context['capturedAt'] > 0, 'Context must use server time');
+$wire = \EggO\Payments\CheckoutRequest::parse(['REQUEST_METHOD' => 'POST', 'CONTENT_TYPE' => 'application/json',
+    'HTTP_AUTHORIZATION' => 'Bearer fixture'], json_encode(['analytics' => ['consent' => true, 'clientId' => '9999.' . $now, 'sessionId' => (string)$now]], JSON_THROW_ON_ERROR));
+$wireContext = AnalyticsContext::parse($wire['input']['analytics']);
+verify($wireContext['clientId'] === '9999.' . $now && $wireContext['sessionId'] === (string)$now,
+    'Valid analytics object from real HTTP JSON was rejected');
 foreach ([['consent' => false], ['consent' => true, 'clientId' => 'alice@example.com', 'sessionId' => '1'],
     ['consent' => true, 'clientId' => '123.456', 'sessionId' => '1', 'price' => 1]] as $bad) {
     try { AnalyticsContext::parse($bad); throw new RuntimeException('Bad context accepted'); }

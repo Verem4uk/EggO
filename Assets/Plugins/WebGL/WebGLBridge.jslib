@@ -37,6 +37,15 @@ mergeInto(LibraryManager.library, {
         else console.error("EggO requires the EggOAccount WebGL template for sign-in.");
     },
 
+    OpenEggoAccount: function() {
+        if (window.EggoAccount) window.EggoAccount.open();
+    },
+
+    SetEggoPointerCursor: function(hand) {
+        var canvas = Module["canvas"];
+        if (canvas) canvas.style.cursor = hand === 1 ? "pointer" : "default";
+    },
+
     SaveEggoLevel: function(level) {
         if (window.EggoAccount) void window.EggoAccount.saveProgress(level);
     },

@@ -29,7 +29,7 @@ function setup(options = {}) {
     async signIn() { signIns++; }, async retry() {}, async saveProgress() {}, async signOut() {}
   };
   const context = {
-    console, document: { getElementById: element, activeElement: { focus() {} } },
+    console, document: { getElementById: id => options.noLauncher && id === 'eggo-account-button' ? null : element(id), activeElement: { focus() {} } },
     addEventListener() {}, localStorage: { getItem() { return null; }, setItem() {} },
     firebase: { initializeApp() { return {}; } },
     EggoFirebaseBackend: { createBackend() { return {}; } }, EggoAccountStore: { createStore() { return store; } }
@@ -62,6 +62,8 @@ test('registration follows all three selected game languages, including changing
     assert.equal(app.element('eggo-account-close').textContent, close);
     assert.ok(app.element('eggo-account-description').textContent.includes('Google'));
     assert.equal(app.element('eggo-account-character').hidden, false);
+    assert.ok(app.element('eggo-account-login-hint').textContent.length > 20);
+    assert.equal(app.element('eggo-account-login-hint').hidden, false);
   }
 });
 
@@ -139,4 +141,15 @@ test('paid start acknowledgements include request and owner; account changes can
   late.emit({ uid: 'alice', ready: true }); const begin = late.account.beginSession(3, 42);
   late.emit({ uid: 'bob', ready: true }); resolve(true); await begin;
   assert.deepEqual(JSON.parse(late.messages.at(-1)[2]), { uid: 'alice', level: 3, requestId: 42, allowed: false });
+});
+
+test('registration and account API remain usable without the floating account launcher', async () => {
+  const app = setup({ noLauncher: true });
+  app.account.requestRegistration(); assert.equal(app.element('eggo-account-dialog').open, true);
+  await app.element('eggo-account-close').click();
+  app.account.requestRegistration(); assert.equal(app.element('eggo-account-dialog').open, true);
+  await app.element('eggo-account-close').click();
+  app.account.open(); assert.equal(app.element('eggo-account-dialog').open, true);
+  app.emit({ uid: 'alice', ready: true });
+  assert.equal(app.element('eggo-account-login-hint').hidden, true);
 });

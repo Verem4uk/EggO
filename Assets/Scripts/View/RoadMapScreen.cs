@@ -11,7 +11,11 @@ public class RoadMapScreen : MonoBehaviour
     public float delayBeforeStart = 0.5f;
     [SerializeField, Min(0)] private float pointHideStagger = 0.2f;
 
-    private void Awake() => ConfigureFade();
+    private void Awake()
+    {
+        ConfigureFade();
+        if (GetComponent<WebGLButtonCursor>() == null) gameObject.AddComponent<WebGLButtonCursor>();
+    }
     private void OnEnable() => UpdateTexts();
 
     public void UpdateTexts()

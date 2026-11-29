@@ -2,6 +2,7 @@
   "use strict";
   const copy = {
     en: { account: "My EggO", title: "Your EggO", greeting: "Let's get to know each other",
+      loginHint: "To sign in later or on another device, tap the meditating EggO.",
       invitation: "Great, the first level is behind us! Now sign in with Google so I can save your progress and we can continue our adventure through the subconscious.",
       signIn: "Continue with Google", signOut: "Sign out", close: "Close", loading: "Loading your account…", progress: "Completed levels: ",
       saved: "Progress saved", syncing: "Progress has not synced yet. Keep this browser's data until it is saved.",
@@ -10,6 +11,7 @@
       noAccess: "No paid access yet", permanent: "Permanent access", subscription: "Full access until ", dayPass: "Level access until ",
       unsavedLogout: "Some progress has not synced. Try again before signing out." },
     pl: { account: "Moje EggO", title: "Twoje EggO", greeting: "Poznajmy się bliżej",
+      loginHint: "Aby zalogować się później lub na innym urządzeniu, kliknij medytującego EggO.",
       invitation: "Świetnie, pierwszy poziom już za nami! Teraz zaloguj się przez Google, abym mógł zapisywać Twoje postępy i żebyśmy mogli kontynuować naszą przygodę w podświadomości.",
       signIn: "Kontynuuj z Google", signOut: "Wyloguj się", close: "Zamknij", loading: "Wczytywanie konta…", progress: "Ukończone poziomy: ",
       saved: "Postęp zapisany", syncing: "Postęp nie został jeszcze zsynchronizowany. Zachowaj dane tej przeglądarki do czasu zapisu.",
@@ -18,6 +20,7 @@
       noAccess: "Brak płatnego dostępu", permanent: "Stały dostęp", subscription: "Pełny dostęp do ", dayPass: "Dostęp do poziomu do ",
       unsavedLogout: "Część postępu nie została zsynchronizowana. Spróbuj ponownie przed wylogowaniem." },
     ru: { account: "Мой EggO", title: "Твой EggO", greeting: "Давай познакомимся поближе",
+      loginHint: "Чтобы войти позже или с другого устройства, нажми на медитирующего EggO.",
       invitation: "Отлично, первый уровень позади! Теперь нужно зайти через Google, чтобы я мог сохранять твой прогресс и мы смогли продолжить наше приключение по подсознанию.",
       signIn: "Продолжить с Google", signOut: "Выйти", close: "Закрыть", loading: "Загружаем аккаунт…", progress: "Пройдено уровней: ",
       saved: "Прогресс сохранён", syncing: "Прогресс ещё не синхронизирован. Не очищай данные этого браузера до сохранения.",
@@ -42,6 +45,7 @@
   const title = document.getElementById("eggo-account-title");
   const character = document.getElementById("eggo-account-character");
   const description = document.getElementById("eggo-account-description");
+  const loginHint = document.getElementById("eggo-account-login-hint");
   const status = document.getElementById("eggo-account-status");
   const access = document.getElementById("eggo-account-access");
   const error = document.getElementById("eggo-account-error");
@@ -69,12 +73,16 @@
   }
   function render() {
     const t = text();
-    button.textContent = t.account;
+    if (button) button.textContent = t.account;
     title.textContent = lastState.uid ? t.title : t.greeting;
     dialog.dataset.mode = lastState.uid ? "account" : "guest";
     dialog.lang = language;
     if (character) character.hidden = !!lastState.uid;
     description.textContent = lastState.uid ? lastState.name : t.invitation;
+    if (loginHint) {
+      loginHint.textContent = t.loginHint;
+      loginHint.hidden = !!lastState.uid;
+    }
     status.textContent = !store ? t.unavailable : !lastState.ready ? t.loading : !lastState.uid ? "" :
       t.progress + lastState.completedLevel + "/7. " + (lastState.syncing ? t.syncing : t.saved);
     const lines = [];
@@ -102,7 +110,7 @@
     retry.hidden = !store || !(lastState.error || lastState.syncing);
     retry.disabled = busy;
     close.textContent = t.close;
-    button.dataset.sync = lastState.error || lastState.syncing ? "pending" : "saved";
+    if (button) button.dataset.sync = lastState.error || lastState.syncing ? "pending" : "saved";
   }
   function open() {
     if (!dialog.open) {
@@ -134,6 +142,7 @@
       return true;
     },
     getLanguage: () => language,
+    open,
     syncModal: notifyModal,
     hasAccess: level => store ? store.hasAccess(level) : level === 1,
     beginSession: async function (level, requestId) {
@@ -156,13 +165,12 @@
         window.EggoAnalytics.setLanguage(index);
         if (previous !== language) track("language_change");
       }
-      if (window.EggoAnalyticsConsent) window.EggoAnalyticsConsent.setLanguage(index);
       if (window.EggoPayments) window.EggoPayments.setLanguage(index);
       if (window.EggoCheckoutReturn) window.EggoCheckoutReturn.setLanguage(index);
       render();
     }
   };
-  button.addEventListener("click", open);
+  if (button) button.addEventListener("click", open);
   close.addEventListener("click", () => dismiss(true));
   dialog.addEventListener("cancel", event => { event.preventDefault(); dismiss(true); });
   dialog.addEventListener("close", () => {
