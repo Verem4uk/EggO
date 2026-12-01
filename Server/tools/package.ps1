@@ -16,9 +16,13 @@ Copy-Item -LiteralPath (Join-Path $paymentRepositoryRoot 'Firebase/stripe-produc
 Get-ChildItem -LiteralPath (Join-Path $paymentServerRoot 'public') -Force | ForEach-Object {
     Copy-Item -LiteralPath $_.FullName -Destination $paymentPublic -Recurse
 }
-foreach ($paymentAsset in @('build-config.js', 'firebase-config.js', 'analytics-config.js', 'analytics.js', 'account-store.js', 'firebase-backend.js', 'account-ui.js', 'account.css', 'payments.js', 'checkout-return.js', 'coffee-assets')) {
+foreach ($paymentAsset in @('build-config.js', 'firebase-config.js', 'analytics-config.js', 'analytics.js', 'account-store.js', 'firebase-backend.js', 'account-ui.js', 'cycle-ui.js', 'account.css', 'payments.js', 'checkout-return.js', 'coffee-assets')) {
     Copy-Item -LiteralPath (Join-Path $paymentRepositoryRoot ('Assets/WebGLTemplates/EggOAccount/' + $paymentAsset)) -Destination $paymentPublic -Recurse
 }
+Copy-Item -LiteralPath (Join-Path $paymentRepositoryRoot 'Assets/Graphics/EggOCharacter/EggO0.png') -Destination (Join-Path $paymentPublic 'coffee-assets/account-character.png')
+New-Item -ItemType Directory -Path (Join-Path $paymentPublic 'cycle-assets') -Force | Out-Null
+Copy-Item -LiteralPath (Join-Path $paymentRepositoryRoot 'Assets/Graphics/Elements/RESTART CYCLE BUTTON.png') -Destination (Join-Path $paymentPublic 'cycle-assets/restart.png')
+Copy-Item -LiteralPath (Join-Path $paymentRepositoryRoot 'Assets/Graphics/EggOCharacter/level7.png') -Destination (Join-Path $paymentPublic 'cycle-assets/level7.png')
 if (Test-Path -LiteralPath (Join-Path $paymentPrivate 'config.php')) { throw 'Unexpected private configuration in package.' }
 if (Test-Path -LiteralPath (Join-Path $paymentPrivate 'analytics-config.php')) { throw 'Unexpected analytics secret in package.' }
 Copy-Item -LiteralPath (Join-Path $paymentServerRoot 'README.md') -Destination $paymentOutput

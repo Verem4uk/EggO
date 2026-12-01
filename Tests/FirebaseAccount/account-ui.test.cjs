@@ -30,7 +30,7 @@ function setup(options = {}) {
   };
   const context = {
     console, document: { getElementById: id => options.noLauncher && id === 'eggo-account-button' ? null : element(id), activeElement: { focus() {} } },
-    addEventListener() {}, localStorage: { getItem() { return null; }, setItem() {} },
+    addEventListener() {}, localStorage: { getItem(key) { return options.storage?.get(key) ?? null; }, setItem(key, value) { options.storage?.set(key, value); } },
     firebase: { initializeApp() { return {}; } },
     EggoFirebaseBackend: { createBackend() { return {}; } }, EggoAccountStore: { createStore() { return store; } }
   };
@@ -152,4 +152,13 @@ test('registration and account API remain usable without the floating account la
   app.account.open(); assert.equal(app.element('eggo-account-dialog').open, true);
   app.emit({ uid: 'alice', ready: true });
   assert.equal(app.element('eggo-account-login-hint').hidden, true);
+});
+
+
+test('selected language restores on the next page and survives progress changes',()=>{
+ const storage=new Map([['eggo.language','2']]);
+ const app=setup({storage});assert.equal(app.account.getLanguage(),'ru');
+ app.account.setLanguage(1);assert.equal(storage.get('eggo.language'),'1');
+ app.emit({completedLevel:0,cycle:1});assert.equal(app.account.getLanguage(),'pl');
+ const next=setup({storage});assert.equal(next.account.getLanguage(),'pl');
 });

@@ -1,115 +1,83 @@
 rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
-    function owner(uid) {
-      return request.auth != null && request.auth.uid == uid;
+    function owner(uid) { return request.auth != null && request.auth.uid == uid; }
+    function paidAccess(collection, uid, level) {
+      let path = /databases/$(database)/documents/$(collection)/$(uid)/entitlements/current;
+      return exists(path) && (get(path).data.get('permanent', false) == true
+        || get(path).data.get('subscriptionExpiresAt', timestamp.value(0)) > request.time
+        || get(path).data.get('levelExpiresAt', {}).get(string(level), timestamp.value(0)) > request.time);
     }
-
-
-    // A receipt authorizes saving progress only, never a new session or purchase.
     function startedPaidLevel(collection, uid, level) {
       let path = /databases/$(database)/documents/$(collection)/$(uid)/levelStarts/$(string(level));
-      return exists(path) && get(path).data.level == level;
+      return exists(path) && get(path).data.level == level
+        && get(path).data.get('cycle', 0) == resource.data.get('cycle', 0);
     }
-    function validLevelStart(levelId) {
+    function createProgress() {
+      return request.resource.data.keys().hasAll(['schemaVersion', 'completedLevel', 'createdAt', 'updatedAt'])
+        && request.resource.data.keys().hasOnly(['schemaVersion', 'completedLevel', 'createdAt', 'updatedAt', 'cycle', 'progressRevision'])
+        && request.resource.data.schemaVersion == 1
+        && request.resource.data.completedLevel is int
+        && request.resource.data.completedLevel >= 0 && request.resource.data.completedLevel <= 1
+        && request.resource.data.get('cycle', 0) is int && request.resource.data.get('cycle', 0) == 0
+        && request.resource.data.get('progressRevision', 0) is int && request.resource.data.get('progressRevision', 0) == 0
+        && request.resource.data.createdAt == request.time && request.resource.data.updatedAt == request.time;
+    }
+    function updateProgress(collection, uid) {
+      let oldCycle = resource.data.get('cycle', 0);
+      let nextCycle = request.resource.data.get('cycle', 0);
+      let nextLevel = request.resource.data.completedLevel;
+      return request.resource.data.diff(resource.data).affectedKeys().hasOnly(['completedLevel', 'updatedAt', 'cycle', 'progressRevision'])
+        && nextLevel is int && nextLevel >= 0 && nextLevel <= 7
+        && nextCycle is int && nextCycle >= 0
+        && request.resource.data.progressRevision is int
+        && request.resource.data.progressRevision == resource.data.get('progressRevision', 0) + 1
+        && request.resource.data.updatedAt == request.time
+        && ((nextCycle == oldCycle && nextLevel >= resource.data.completedLevel
+            && (nextLevel == resource.data.completedLevel || nextLevel <= 2
+              || paidAccess(collection, uid, nextLevel) || startedPaidLevel(collection, uid, nextLevel)))
+          || (nextCycle == oldCycle + 1 && resource.data.completedLevel == 7 && nextLevel == 0));
+    }
+    function validLevelStart(collection, uid, levelId) {
+      let path = /databases/$(database)/documents/$(collection)/$(uid);
       return levelId in ['3', '4', '5', '6', '7']
-        && request.resource.data.keys().hasAll(['level', 'startedAt'])
-        && request.resource.data.keys().hasOnly(['level', 'startedAt'])
-        && request.resource.data.level is int
-        && string(request.resource.data.level) == levelId
+        && request.resource.data.keys().hasAll(['level', 'startedAt', 'cycle'])
+        && request.resource.data.keys().hasOnly(['level', 'startedAt', 'cycle'])
+        && request.resource.data.level is int && string(request.resource.data.level) == levelId
+        && request.resource.data.cycle is int && request.resource.data.cycle == get(path).data.get('cycle', 0)
         && request.resource.data.startedAt == request.time;
-    }
-
-    function paidAccess(uid, level) {
-      let path = /databases/$(database)/documents/eggoUsers/$(uid)/entitlements/current;
-      return exists(path) && (
-        get(path).data.get('permanent', false) == true ||
-        get(path).data.get('subscriptionExpiresAt', timestamp.value(0)) > request.time ||
-        get(path).data.get('levelExpiresAt', {}).get(string(level), timestamp.value(0)) > request.time
-      );
     }
 
     match /eggoUsers/{uid} {
       allow read: if owner(uid);
-      allow create: if owner(uid)
-        && request.resource.data.keys().hasAll(['schemaVersion', 'completedLevel', 'createdAt', 'updatedAt'])
-        && request.resource.data.keys().hasOnly(['schemaVersion', 'completedLevel', 'createdAt', 'updatedAt'])
-        && request.resource.data.schemaVersion == 1
-        && request.resource.data.completedLevel is int
-        && request.resource.data.completedLevel >= 0
-        && request.resource.data.completedLevel <= 1
-        && request.resource.data.createdAt == request.time
-        && request.resource.data.updatedAt == request.time;
-      allow update: if owner(uid)
-        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['completedLevel', 'updatedAt'])
-        && request.resource.data.completedLevel is int
-        && request.resource.data.completedLevel >= resource.data.completedLevel
-        && request.resource.data.completedLevel <= 7
-        && request.resource.data.updatedAt == request.time
-        && (request.resource.data.completedLevel == resource.data.completedLevel
-          || request.resource.data.completedLevel <= 2
-          || paidAccess(uid, request.resource.data.completedLevel)
-          || startedPaidLevel('eggoUsers', uid, request.resource.data.completedLevel));
+      allow create: if owner(uid) && createProgress();
+      allow update: if owner(uid) && updateProgress('eggoUsers', uid);
       allow delete: if false;
-
       match /levelStarts/{levelId} {
         allow read: if owner(uid);
-        allow create, update: if owner(uid) && validLevelStart(levelId)
-          && paidAccess(uid, request.resource.data.level);
+        allow create, update: if owner(uid) && validLevelStart('eggoUsers', uid, levelId)
+          && paidAccess('eggoUsers', uid, request.resource.data.level);
         allow delete: if false;
       }
-      match /purchases/{purchaseId} {
+      match /purchases/{purchaseId} { allow read: if owner(uid); allow write: if false; }
+      match /entitlements/{entitlementId} { allow read: if owner(uid); allow write: if false; }
+    }
+
+    match /eggoSandboxUsers/{uid} {
+      allow read: if owner(uid);
+      allow create: if owner(uid) && createProgress();
+      allow update: if owner(uid) && updateProgress('eggoSandboxUsers', uid);
+      allow delete: if false;
+      match /levelStarts/{levelId} {
         allow read: if owner(uid);
-        // Only the future trusted payment backend (Admin SDK) writes payments.
-        allow write: if false;
+        allow create, update: if owner(uid) && validLevelStart('eggoSandboxUsers', uid, levelId)
+          && paidAccess('eggoSandboxUsers', uid, request.resource.data.level);
+        allow delete: if false;
       }
-      match /entitlements/{entitlementId} {
-        allow read: if owner(uid);
-        allow write: if false;
-      }
+      match /purchases/{purchaseId} { allow read: if owner(uid); allow write: if false; }
+      match /entitlements/{entitlementId} { allow read: if owner(uid); allow write: if false; }
     }
 
     match /reviews/{reviewId} { allow create, read: if true; allow update, delete: if false; }
-// Merge INSIDE match /databases/{database}/documents in the CURRENT rules.
-// Requires shared startedPaidLevel/validLevelStart helpers from firestore.rules.
-// Preserve existing review rules. These rules never allow clients to write purchases.
-match /eggoSandboxUsers/{uid} {
-  function sandboxOwner() { return request.auth != null && request.auth.uid == uid; }
-  function sandboxAccess(level) {
-    let path = /databases/$(database)/documents/eggoSandboxUsers/$(uid)/entitlements/current;
-    return exists(path) && (
-      get(path).data.get('permanent', false) == true ||
-      get(path).data.get('subscriptionExpiresAt', timestamp.value(0)) > request.time ||
-      get(path).data.get('levelExpiresAt', {}).get(string(level), timestamp.value(0)) > request.time);
-  }
-  allow read: if sandboxOwner();
-  allow create: if sandboxOwner()
-    && request.resource.data.keys().hasAll(['schemaVersion', 'completedLevel', 'createdAt', 'updatedAt'])
-    && request.resource.data.keys().hasOnly(['schemaVersion', 'completedLevel', 'createdAt', 'updatedAt'])
-    && request.resource.data.schemaVersion == 1
-    && request.resource.data.completedLevel is int
-    && request.resource.data.completedLevel >= 0 && request.resource.data.completedLevel <= 1
-    && request.resource.data.createdAt == request.time && request.resource.data.updatedAt == request.time;
-  allow update: if sandboxOwner()
-    && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['completedLevel', 'updatedAt'])
-    && request.resource.data.completedLevel is int
-    && request.resource.data.completedLevel >= resource.data.completedLevel
-    && request.resource.data.completedLevel <= 7
-    && request.resource.data.updatedAt == request.time
-    && (request.resource.data.completedLevel == resource.data.completedLevel
-      || request.resource.data.completedLevel <= 2 || sandboxAccess(request.resource.data.completedLevel)
-      || startedPaidLevel('eggoSandboxUsers', uid, request.resource.data.completedLevel));
-  allow delete: if false;
-  match /levelStarts/{levelId} {
-    allow read: if sandboxOwner();
-    allow create, update: if sandboxOwner() && validLevelStart(levelId)
-      && sandboxAccess(request.resource.data.level);
-    allow delete: if false;
-  }
-  match /purchases/{purchaseId} { allow read: if sandboxOwner(); allow write: if false; }
-  match /entitlements/{entitlementId} { allow read: if sandboxOwner(); allow write: if false; }
-}
-// eggoSandboxEvents stays server-only; add no client rule for it.
-
   }
 }

@@ -49,6 +49,30 @@ function setup(options = {}) {
     account(value) { account = value; observer(value); }, result(value) { result = { ...result, ...value }; },
     reviewFailure(value) { reviewFailure = value; } };
 }
+test('cold game startup and background renders do not request purchase artwork or animation media', async () => {
+  const frames = [];
+  const app = setup({ noReturn: true, payments: true, frames });
+  for (const language of [0, 1, 2]) {
+    app.ctx.EggoPayments.setLanguage(language);
+    app.ctx.EggoCheckoutReturn.setLanguage(language);
+  }
+  app.account({ ready: true, uid: 'bob' });
+  await flush();
+  assert.equal(app.elements.get('eggo-payment-character').src, undefined);
+  assert.equal(app.el('character').src, undefined);
+  assert.equal(frames.length, 0);
+  assert.equal(app.audio.length, 0);
+  assert.equal(app.requests.length, 0);
+
+  app.ctx.EggoPayments.show(3);
+  assert.equal(app.elements.get('eggo-payment-character').src, 'coffee-assets/coffee1.png');
+  assert.equal(app.el('character').src, undefined);
+  await app.elements.get('eggo-payment-close').click();
+  assert.equal(app.el('character').src, 'coffee-assets/sad.png');
+  assert.equal(frames.length, 0);
+  assert.equal(app.audio.length, 0);
+});
+
 test('return URL never confirms payment; pending response polls and keeps Unity blocked', async () => {
   const app = setup({ state: 'pending' }); await flush();
   assert.equal(app.el('dialog').dataset.state, 'waiting');

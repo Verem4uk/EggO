@@ -11,6 +11,7 @@ function deferred() {
 function setup(initial = {}) {
   const data = new Map(Object.entries(initial));
   const profiles = new Map();
+  const cycles = new Map();
   const accesses = new Map();
   const watchers = [];
   const saves = [];
@@ -26,7 +27,7 @@ function setup(initial = {}) {
     watchProgress(uid, next, error) {
       const watch = { uid, next, error, kind: "progress", active: true };
       watchers.push(watch);
-      next(profiles.get(uid) || 0);
+      next(profiles.get(uid) || 0, { cycle: cycles.get(uid) || 0 });
       return () => { watch.active = false; };
     },
     watchAccess(uid, next, error) {
@@ -42,30 +43,51 @@ function setup(initial = {}) {
       return value;
     },
     signIn: async () => {},
+    async resetProgress(uid, cycle) {
+      assert.equal(profiles.get(uid), 7);
+      assert.equal(cycles.get(uid) || 0, cycle);
+      profiles.set(uid, 0); cycles.set(uid, cycle + 1);
+      for (const watcher of watchers.filter(w => w.uid === uid && w.kind === 'progress' && w.active))
+        watcher.next(0, { cycle: cycle + 1 });
+      return cycle + 1;
+    },
     signOut: async () => { user = null; authCallback(null); }
   };
   const storage = { getItem: key => data.get(key) || null, setItem: (key, value) => data.set(key, value) };
   let currentTime = 1000;
   const store = createStore(backend, storage, () => currentTime);
   store.start();
-  return { store, backend, profiles, accesses, watchers, saves, data,
+  return { store, backend, profiles, cycles, accesses, watchers, saves, data,
     setTime: value => { currentTime = value; },
     async login(uid) { user = { uid, displayName: uid }; authCallback(user); await tick(); }
   };
 }
 
-test("guest can play only level 1, and its completion survives a new store", async () => {
+test("fresh guest completes level 1 only in memory; reloading starts again at zero", async () => {
   const app = setup();
+  assert.equal(app.store.getState().completedLevel, 0);
   assert.equal(app.store.hasAccess(1), true);
   assert.equal(app.store.hasAccess(2), false);
+  await app.store.beginSession(1);
+  assert.equal(app.store.getState().completedLevel, 0);
+  assert.equal(app.data.has("eggo.guest.completedLevel"), false);
   await app.store.saveProgress(1);
-  assert.equal(app.data.get("eggo.guest.completedLevel"), "1");
+  assert.equal(app.store.getState().completedLevel, 1);
+  assert.equal(app.data.has("eggo.guest.completedLevel"), false);
   const restarted = setup(Object.fromEntries(app.data));
-  assert.equal(restarted.store.getState().completedLevel, 1);
+  assert.equal(restarted.store.getState().completedLevel, 0);
+});
+
+test("legacy browser guest progress cannot mark a new launch as completed", async () => {
+  const app = setup({ "eggo.guest.completedLevel": "1", Level: "7" });
+  assert.equal(app.store.getState().completedLevel, 0);
+  await app.login("alice");
+  assert.equal(app.profiles.get("alice"), 0);
 });
 
 test("registration imports only guest level 1 and saves completed level 2", async () => {
-  const app = setup({ "eggo.guest.completedLevel": "7" });
+  const app = setup();
+  await app.store.saveProgress(1);
   await app.login("alice");
   assert.equal(app.store.getState().completedLevel, 1);
   assert.equal(app.store.hasAccess(2), true);
@@ -255,7 +277,8 @@ test("failed account load does not grant access, and retry recovers", async () =
 });
 
 test("sign-out restores guest progress rather than leaking account progress", async () => {
-  const app = setup({ "eggo.guest.completedLevel": "1" });
+  const app = setup();
+  await app.store.saveProgress(1);
   app.profiles.set("alice", 7);
   await app.login("alice");
   await app.store.signOut();
@@ -312,4 +335,45 @@ test("guest completion during initial Auth load is retained for registration", a
   auth({ uid: "alice" });
   await tick();
   assert.deepEqual(imported, [1]);
+});
+
+
+test('a new cycle preserves purchases, ignores previous pending progress, and survives signing in again', async () => {
+  const app=setup();
+  app.profiles.set('alice',7);
+  const access={permanent:true,subscriptionExpiresAt:5000,levelExpiresAt:{'7':3000}};
+  app.accesses.set('alice',access);
+  await app.login('alice');
+  assert.equal(await app.store.resetProgress(),true);
+  assert.equal(app.store.getState().cycle,1);
+  assert.equal(app.store.getState().completedLevel,0);
+  assert.deepEqual(app.store.getState().access,access);
+  assert.equal(await app.store.resetProgress(),false);
+  app.data.set('eggo.pending.completedLevel.alice','7');
+  await app.login('alice');
+  assert.equal(app.store.getState().completedLevel,0);
+  assert.equal(app.store.getState().cycle,1);
+  await app.store.saveProgress(1);
+  assert.equal(app.profiles.get('alice'),1);
+});
+
+test('reset failure leaves the completed cycle and purchases intact', async () => {
+ const app=setup();app.profiles.set('alice',7);app.accesses.set('alice',{permanent:true});await app.login('alice');
+ app.backend.resetProgress=async()=>{throw new Error('offline')};
+ assert.equal(await app.store.resetProgress(),false);
+ assert.equal(app.store.getState().completedLevel,7);
+ assert.equal(app.store.getState().cycle,0);
+ assert.equal(app.store.getState().access.permanent,true);
+ assert.equal(app.store.getState().resetting,false);
+});
+
+test('a save completing after another device resets cannot restore old progress', async()=>{
+ const app=setup();app.profiles.set('alice',6);app.accesses.set('alice',{permanent:true});await app.login('alice');
+ const operation=deferred();app.backend.saveProgress=()=>operation.promise;
+ const save=app.store.saveProgress(7);await tick();
+ app.watchers.find(w=>w.active&&w.kind==='progress').next(0,{cycle:1});
+ operation.resolve(7);await save;
+ assert.equal(app.store.getState().completedLevel,0);
+ assert.equal(app.store.getState().cycle,1);
+ assert.equal(app.store.getState().syncing,false);
 });

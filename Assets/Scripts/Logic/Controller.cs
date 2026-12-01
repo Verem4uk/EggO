@@ -30,6 +30,7 @@ public class Controller : MonoBehaviour
     private bool Configured;
     private bool Started;
     private bool AccountModalOpen;
+    private bool CycleDialogPending;
 
 #if UNITY_WEBGL && !UNITY_EDITOR
     [System.Serializable]
@@ -39,9 +40,12 @@ public class Controller : MonoBehaviour
         public bool ready;
         public string uid;
         public int completedLevel;
+        public int cycle;
     }
 
     private string AccountUid = "";
+    private int LastAccountCompletedLevel;
+    private int AccountCycle;
     private int PendingAccountLevel;
     private int PendingStartLevel;
     private int StartRequestId;
@@ -93,7 +97,9 @@ public class Controller : MonoBehaviour
         var state = JsonUtility.FromJson<WebAccountState>(json);
         if (state == null) return;
         bool changedUser = AccountUid != (state.uid ?? "");
-        if (changedUser || !state.ready)
+        bool changedCycle = AccountCycle != state.cycle;
+        AccountCycle = state.cycle;
+        if (changedUser || changedCycle || !state.ready)
         {
             // Keep a registration's queued free level while Auth is loading.
             // Only an in-flight paid start belongs to the previous identity.
@@ -102,13 +108,16 @@ public class Controller : MonoBehaviour
             StartRequestId++;
         }
         AccountUid = state.uid ?? "";
-        int previousLevel = Saver.GetLevel();
-        Saver.InitLevel(Mathf.Clamp(state.completedLevel, 0, Levels.Length));
+        int previousLevel = LastAccountCompletedLevel;
+        LastAccountCompletedLevel = Mathf.Clamp(state.completedLevel, 0, Levels.Length);
+        Saver.InitLevel(LastAccountCompletedLevel);
         if (!Started) return;
         // An in-flight session must never earn progress for a different account.
         if ((changedUser || !state.ready) && ActiveSession != null)
             BackToMenu();
-        else if ((changedUser || previousLevel != Saver.GetLevel()) && CurrentScreen == ScreenState.RoadMap)
+        else if (changedCycle && ActiveSession != null)
+            ReturnToRoadMap();
+        else if ((changedUser || changedCycle || previousLevel != LastAccountCompletedLevel) && CurrentScreen == ScreenState.RoadMap)
         {
             CancelTransition();
             var refresh = RoadMap.ShowSequence(Saver.GetLevel());
@@ -161,6 +170,7 @@ public class Controller : MonoBehaviour
         if (CoffeeFade != null) CoffeeFade.SetManagedExternally();
         var roadFade = RoadMap.GetComponent<CanvasGroupAutoFadeWithImages>();
         if (roadFade != null) roadFade.SetManagedExternally();
+        RoadMap.ConfigureCycleReset(RequestCycleReset);
         SharedButtons = Buttons.GetComponent<CanvasGroup>();
         if (SharedButtons == null) SharedButtons = Buttons.AddComponent<CanvasGroup>();
         Configured = true;
@@ -170,7 +180,6 @@ public class Controller : MonoBehaviour
     {
 #if UNITY_WEBGL && !UNITY_EDITOR
         Saver.InitLevel(WebGLBridge.GetLevel());
-        Saver.InitTrial(WebGLBridge.IsTrial());
 #endif
         if (Started) BackToMenu();
     }
@@ -213,11 +222,20 @@ public class Controller : MonoBehaviour
         WebGLBridge.OpenAccount();
     }
 
+    public void RequestCycleReset()
+    {
+        if (AccountModalOpen || IsTransitioning || CurrentScreen != ScreenState.RoadMap || Saver.GetLevel() != Levels.Length) return;
+        WebGLBridge.SetAccountLanguage(Root.GetLanguageIndex());
+        WebGLBridge.ShowCycleReset();
+    }
+
     public void PlaySession(int levelIndex)
     {
         Configure();
         if (AccountModalOpen || IsTransitioning || CurrentScreen != ScreenState.RoadMap ||
             levelIndex < 1 || levelIndex > Levels.Length) return;
+        // Entitlement (free/paid access) never substitutes for completion.
+        if (levelIndex > Saver.GetLevel() + 1) return;
 #if UNITY_WEBGL && !UNITY_EDITOR
         if (PendingStartLevel != 0) return;
         if (levelIndex >= 2 && (!WebGLBridge.IsAccountReady() || !WebGLBridge.IsSignedIn()))
@@ -331,6 +349,22 @@ public class Controller : MonoBehaviour
             if (Transition != sequence) return;
             Transition = null;
             CurrentScreen = destination;
+            if (destination == ScreenState.RoadMap && Saver.GetLevel() == Levels.Length)
+            {
+                // Do not enable a single input frame between the map animation and the dialog.
+                CycleDialogPending = true;
+                RefreshScreenInput();
+                try
+                {
+                    if (WebGLBridge.ShowCycleCelebration())
+                    {
+#if UNITY_WEBGL && !UNITY_EDITOR
+                        SetAccountModalOpen("1");
+#endif
+                    }
+                }
+                finally { CycleDialogPending = false; }
+            }
             RefreshScreenInput();
         }).Play();
     }
@@ -344,7 +378,7 @@ public class Controller : MonoBehaviour
 
     private void RefreshScreenInput()
     {
-        bool enabled = !AccountModalOpen && !IsTransitioning;
+        bool enabled = !AccountModalOpen && !CycleDialogPending && !IsTransitioning;
         if (MenuFade != null) MenuFade.SetInput(enabled && CurrentScreen == ScreenState.MainMenu);
         if (SessionFade != null) SessionFade.SetInput(enabled && CurrentScreen == ScreenState.Session);
         if (CoffeeFade != null) CoffeeFade.SetInput(enabled && CurrentScreen == ScreenState.Coffee);

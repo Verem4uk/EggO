@@ -73,7 +73,8 @@ internal static class SessionIsolationTests
         Program.Check(isolated.Result.Reason == SessionEndReason.EarlyFinish, "Wrong result reason");
 
         // Domain sessions run without Root, PlayerPrefs, clocks or analytics.
-        Saver.Clear();
+        Saver.InitLevel(0);
+        Saver.SetLanguage(0);
         Debug.Messages.Clear();
         var pure = new Session(factory.Create(new AssetLoader().LoadLevels()[0], 1));
         while (Program.Next(pure) != null) { }

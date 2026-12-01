@@ -10,9 +10,12 @@ public static class WebGLBridge
 
     [DllImport("__Internal")]
     private static extern int GetEggoLevel();
-
     [DllImport("__Internal")]
-    private static extern int GetEggoTrial();
+    private static extern int GetEggoLanguage();
+    [DllImport("__Internal")]
+    private static extern int ShowEggoCycleCelebration();
+    [DllImport("__Internal")]
+    private static extern void ShowEggoCycleReset();
 
     [DllImport("__Internal")]
     private static extern void RegisterEggoAccountReceiver(string objectName);
@@ -51,6 +54,9 @@ public static class WebGLBridge
     private static extern void ShowEggoPurchaseFeedback();
 
     public static void RegisterAccountReceiver(string objectName) => RegisterEggoAccountReceiver(objectName);
+    public static int GetLanguage() => GetEggoLanguage();
+    public static bool ShowCycleCelebration() => ShowEggoCycleCelebration() == 1;
+    public static void ShowCycleReset() => ShowEggoCycleReset();
     public static bool IsAccountReady() => IsEggoAccountReady() == 1;
     public static bool IsSignedIn() => IsEggoSignedIn() == 1;
     public static bool CanPlayLevel(int level) => CanPlayEggoLevel(level) == 1;
@@ -73,11 +79,6 @@ public static class WebGLBridge
         return GetEggoLevel();
     }
 
-    public static bool IsTrial()
-    {
-        return GetEggoTrial() == 1;
-    }
-
 #else
 
     public static void Open(string url)
@@ -90,12 +91,10 @@ public static class WebGLBridge
         return 0;
     }
 
-    public static bool IsTrial()
-    {
-        return false;
-    }
-
     public static void RegisterAccountReceiver(string objectName) { }
+    public static int GetLanguage() => Saver.GetLanguage();
+    public static bool ShowCycleCelebration() => false;
+    public static void ShowCycleReset() { }
     public static bool IsAccountReady() => true;
     public static bool IsSignedIn() => true;
     public static bool CanPlayLevel(int level) => level <= Saver.MaxAvailableLevel();

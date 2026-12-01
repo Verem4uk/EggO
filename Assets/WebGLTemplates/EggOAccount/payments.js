@@ -45,7 +45,7 @@
   const dialog = make("dialog", "eggo-payment-dialog");
   dialog.setAttribute("aria-labelledby", "eggo-payment-title"); dialog.setAttribute("aria-describedby", "eggo-payment-introduction");
   const character = make("img", "eggo-payment-character");
-  character.src = "coffee-assets/coffee1.png"; character.alt = ""; character.width = 190; character.height = 145;
+  character.alt = ""; character.width = 190; character.height = 145;
   const eyebrow = make("p", "eggo-payment-level"), title = make("h2", "eggo-payment-title"), introduction = make("p", "eggo-payment-introduction");
   title.tabIndex = -1; title.setAttribute("autofocus", "");
   const mode = make("p", "eggo-payment-mode"), choices = make("div", "eggo-payment-choices");
@@ -149,6 +149,8 @@
       const currentLanguage = window.EggoAccount && window.EggoAccount.getLanguage && window.EggoAccount.getLanguage();
       if (copy[currentLanguage]) language = currentLanguage;
       status.textContent = ""; render();
+      // Creating the hidden dialog must not compete with Unity's initial download.
+      if (!character.src) character.src = "coffee-assets/coffee1.png";
       if (!dialog.open) { dialog.showModal(); track("paywall_view"); track("view_item_list"); }
       syncModal();
     },

@@ -4,6 +4,14 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>{{{ PRODUCT_NAME }}}</title>
+  <!-- Download the player while account/payment scripts are being fetched.
+       Keep request types aligned with Unity's loader so it reuses these responses. -->
+  <link rel="preload" href="Build/{{{ LOADER_FILENAME }}}" as="script">
+  <link rel="preload" href="Build/{{{ FRAMEWORK_FILENAME }}}" as="script">
+  <link rel="preload" href="Build/{{{ DATA_FILENAME }}}" as="fetch" crossorigin="anonymous">
+#if USE_WASM
+  <link rel="preload" href="Build/{{{ CODE_FILENAME }}}" as="fetch" crossorigin="anonymous">
+#endif
   <link rel="icon" type="image/png" sizes="64x64" href="loading-assets/favicon.png?v=1">
   <link rel="icon" type="image/svg+xml" sizes="any" href="loading-assets/favicon.svg?v=1">
   <link rel="stylesheet" href="account.css">
@@ -52,12 +60,14 @@
   <script src="account-store.js"></script>
   <script src="firebase-backend.js"></script>
   <script src="account-ui.js"></script>
+  <script src="cycle-ui.js"></script>
   <script src="payments.js"></script>
   <script src="checkout-return.js"></script>
   <script>
     const container = document.getElementById("unity-container");
     const canvas = document.getElementById("unity-canvas");
-    const loadStartedAt = performance.now();
+    // Include the early player downloads and web SDKs in the startup measurement.
+    const loadStartedAt = performance.getEntriesByType("navigation")[0]?.startTime ?? 0;
     if (window.EggoAnalytics) EggoAnalytics.track("game_load_start");
     function showBanner(message, type) {
       if (type === "error") document.getElementById("unity-warning").textContent = message;

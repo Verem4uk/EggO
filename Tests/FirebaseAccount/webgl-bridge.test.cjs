@@ -56,3 +56,14 @@ test("Unity bridge forwards progress and account events without credentials", ()
   bridge.OpenEggoAccount();
   assert.deepEqual(calls, [["receiver", "Controller"], ["save", 2], ["registration"], ["language", 2], ["start", 3, 17], ["account"]]);
 });
+
+test("cycle dialogs and saved language are exposed through the native bridge", () => {
+  const calls = [];
+  const bridge = setup({ EggoAccount: { getLanguage: () => 'pl' },
+    EggoCycle: { showCelebration: () => { calls.push('celebrate'); return true; }, showReset: () => calls.push('reset') } });
+  assert.equal(bridge.GetEggoLanguage(), 1);
+  assert.equal(bridge.ShowEggoCycleCelebration(), 1);
+  bridge.ShowEggoCycleReset();
+  assert.deepEqual(calls, ['celebrate', 'reset']);
+  assert.equal(setup({}).ShowEggoCycleCelebration(), 0);
+});

@@ -118,3 +118,18 @@
   #eggo-result-character { width: 200px; height: 150px; }
 }
 @media (prefers-reduced-motion: reduce) { #eggo-result-dialog { scroll-behavior: auto; } }
+
+#eggo-cycle-dialog { box-sizing:border-box; width:min(460px,calc(100% - 28px)); max-height:90dvh; overflow-y:auto; padding:26px; border:1px solid #e3e0d7; border-radius:28px; background:#fffefa; color:#292c22; text-align:center; font:15px/1.6 Arial,sans-serif; box-shadow:0 24px 80px #0004; }
+#eggo-cycle-dialog::backdrop { background:rgb(0 0 0 / 55%); }
+#eggo-cycle-dialog h2 { margin:14px 0; font-size:27px; line-height:1.2; }
+#eggo-cycle-dialog p { white-space:pre-line; }
+#eggo-cycle-purchases, #eggo-cycle-hint { font-size:13px; color:#737567; }
+#eggo-cycle-status { color:#a12424; }
+#eggo-cycle-status:empty { display:none; }
+#eggo-cycle-dialog button { width:100%; margin-top:10px; padding:13px; border-radius:14px; border:1px solid #292c22; font:inherit; cursor:pointer; }
+#eggo-cycle-reset { background:#292c22; color:white; }
+#eggo-cycle-close { background:transparent; color:#737567; border-color:transparent !important; }
+#eggo-cycle-dialog button:disabled { opacity:.5; cursor:wait; }
+#eggo-cycle-dialog [hidden] { display:none; }
+
+#eggo-cycle-dialog h2:focus { outline: none; }

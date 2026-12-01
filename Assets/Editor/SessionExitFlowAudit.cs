@@ -20,7 +20,7 @@ public static class SessionExitFlowAudit
         {
             if (!Application.isPlaying)
                 typeof(DOTween).GetField("initialized", BindingFlags.Static | BindingFlags.NonPublic).SetValue(null, true);
-            foreach (int levelNumber in new[] { 1, 3 })
+            foreach (int levelNumber in new[] { 1, 3, 7 })
                 foreach (string route in new[] { "next", "finish", "legacy" }) ValidateRoute(route, levelNumber);
             Saver.InitLevel(originalProgress);
             FirebaseAccountCompileCheck.Run();
@@ -58,8 +58,22 @@ public static class SessionExitFlowAudit
             Require(Field<SessionCoordinator>(controller, "ActiveSession") == null, "Finished session was not released.");
             Require(Saver.GetLevel() == levelNumber && effects.Saves == 1, "Progress must remain saved exactly once.");
             var map = Field<RoadMapScreen>(controller, "RoadMap");
-            var next = map.pointsMap.Single(point => Field<int>(point, "ID") == levelNumber + 1);
-            Require(Field<Button>(next, "ActiveEggO").interactable, "Next level must be selectable after completion.");
+            if (levelNumber < 7)
+            {
+                var next = map.pointsMap.Single(point => Field<int>(point, "ID") == levelNumber + 1);
+                Require(Field<Button>(next, "ActiveEggO").interactable, "Next level must be selectable after completion.");
+            }
+            else
+            {
+                var restart = Field<Button>(map, "RestartButton");
+                Require(restart != null && restart.gameObject.activeSelf, "Completed cycle must expose the restart arrow.");
+                foreach (var point in map.pointsMap)
+                    Require(Field<Image>(point, "PastEggO").gameObject.activeSelf, "Every completed level must show its revealed image.");
+                Saver.InitLevel(0);
+                controller.ReturnToRoadMap();
+                Field<Sequence>(controller, "Transition")?.Complete(true);
+                Require(!restart.gameObject.activeSelf, "New cycle must hide the restart arrow.");
+            }
             Debug.Log("PASS: level " + levelNumber + " / " + route + " exit returns to map, hides donation screen, preserves progress and unlocks next level selection.");
         }
         DOTween.KillAll();

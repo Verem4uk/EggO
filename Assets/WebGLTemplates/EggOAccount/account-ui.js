@@ -30,6 +30,7 @@
       unsavedLogout: "Часть прогресса ещё не синхронизирована. Повтори сохранение перед выходом." }
   };
   let language = "en";
+  try { language = ["en", "pl", "ru"][Number(window.localStorage.getItem("eggo.language"))] || "en"; } catch (_) {}
   let unity;
   let receiver;
   let store;
@@ -58,13 +59,14 @@
   function notify() {
     if (!unity || !receiver) return;
     unity.SendMessage(receiver, "ReceiveAccountState", JSON.stringify({
-      ready: lastState.ready, uid: lastState.uid, completedLevel: lastState.completedLevel
+      ready: lastState.ready, uid: lastState.uid, completedLevel: lastState.completedLevel, cycle: lastState.cycle || 0
     }));
   }
   function notifyModal() {
     const paymentOpen = window.EggoPayments && window.EggoPayments.isOpen && window.EggoPayments.isOpen();
     const resultOpen = window.EggoCheckoutReturn && window.EggoCheckoutReturn.isOpen();
-    if (unity && receiver) unity.SendMessage(receiver, "SetAccountModalOpen", dialog.open || paymentOpen || resultOpen ? "1" : "0");
+    const cycleOpen = window.EggoCycle && window.EggoCycle.isOpen();
+    if (unity && receiver) unity.SendMessage(receiver, "SetAccountModalOpen", dialog.open || paymentOpen || resultOpen || cycleOpen ? "1" : "0");
   }
   function cancelPendingRegistration() {
     if (requestedRegistration) track("registration_close", { entry_point: "level_gate" });
@@ -157,16 +159,19 @@
       }));
     },
     saveProgress: level => store ? store.saveProgress(level) : Promise.resolve(false),
+    resetProgress: () => store ? store.resetProgress() : Promise.resolve(false),
     requestRegistration: function () { requestedRegistration = true; open(); },
     setLanguage: function (index) {
       const previous = language;
       language = ["en", "pl", "ru"][index] || "en";
+      try { window.localStorage.setItem("eggo.language", String(["en", "pl", "ru"].indexOf(language))); } catch (_) {}
       if (window.EggoAnalytics) {
         window.EggoAnalytics.setLanguage(index);
         if (previous !== language) track("language_change");
       }
       if (window.EggoPayments) window.EggoPayments.setLanguage(index);
       if (window.EggoCheckoutReturn) window.EggoCheckoutReturn.setLanguage(index);
+      if (window.EggoCycle) window.EggoCycle.setLanguage(index);
       render();
     }
   };

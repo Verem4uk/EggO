@@ -18,7 +18,8 @@ internal static class Program
         ActiveCoordinator?.Dispose();
         var levels = new AssetLoader().LoadLevels();
         configure?.Invoke(levels);
-        Saver.Clear();
+        Saver.InitLevel(0);
+        Saver.SetLanguage(0);
         Debug.Messages.Clear();
         UnityEngine.Random.Reset(seed);
         Time.time = 100;

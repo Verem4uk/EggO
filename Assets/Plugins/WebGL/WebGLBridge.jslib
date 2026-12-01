@@ -7,9 +7,14 @@ mergeInto(LibraryManager.library, {
     GetEggoLevel: function() {
         return window.EggoAccount ? window.EggoAccount.getState().completedLevel : 0;
     },
-
-    GetEggoTrial: function() {
-        return 1;
+    GetEggoLanguage: function() {
+        return window.EggoAccount ? Math.max(0, ["en", "pl", "ru"].indexOf(window.EggoAccount.getLanguage())) : 0;
+    },
+    ShowEggoCycleCelebration: function() {
+        return window.EggoCycle && window.EggoCycle.showCelebration() ? 1 : 0;
+    },
+    ShowEggoCycleReset: function() {
+        if (window.EggoCycle) window.EggoCycle.showReset();
     },
 
     RegisterEggoAccountReceiver: function(objectNamePtr) {

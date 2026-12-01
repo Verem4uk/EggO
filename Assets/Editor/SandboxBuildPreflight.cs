@@ -13,6 +13,7 @@ using UnityEngine;
 // Validation only. Player/Addressables builds are started by the owner in Unity.
 public sealed class SandboxBuildPreflight : IPreprocessBuildWithReport, IPostprocessBuildWithReport
 {
+    private const string AccountCharacterSource = "Assets/Graphics/EggOCharacter/EggO0.png";
     public int callbackOrder => -10000;
 
     public void OnPreprocessBuild(BuildReport report)
@@ -37,6 +38,13 @@ public sealed class SandboxBuildPreflight : IPreprocessBuildWithReport, IPostpro
         Directory.CreateDirectory(loaderOutput);
         foreach (string name in new[] { "logo.png", "egg.png", "favicon.svg", "favicon.png" })
             File.Copy(Path.Combine("Assets/WebGLTemplates/EggOAccount/loading-assets", name), Path.Combine(loaderOutput, name), true);
+        var coffeeOutput = Path.Combine(output, "coffee-assets");
+        Directory.CreateDirectory(coffeeOutput);
+        File.Copy(AccountCharacterSource, Path.Combine(coffeeOutput, "account-character.png"), true);
+        var cycleOutput = Path.Combine(output, "cycle-assets");
+        Directory.CreateDirectory(cycleOutput);
+        File.Copy("Assets/Graphics/Elements/RESTART CYCLE BUTTON.png", Path.Combine(cycleOutput, "restart.png"), true);
+        File.Copy("Assets/Graphics/EggOCharacter/level7.png", Path.Combine(cycleOutput, "level7.png"), true);
         Debug.Log("PASS: EggO hosting headers copied to the finished WebGL output. No upload performed.");
     }
 
@@ -62,7 +70,10 @@ public sealed class SandboxBuildPreflight : IPreprocessBuildWithReport, IPostpro
         var config = File.ReadAllText(root + "build-config.js");
         Require(Regex.Matches(config, "environment:\\s*\"sandbox\"").Count == 2 && !config.Contains("\"live\""), "This build must use sandbox for payments and analytics.");
         Require(Regex.Matches(config, "enabled:\\s*true").Count == 2 && config.Contains("requireConsent: false"), "Enable sandbox purchases and default-on test analytics.");
-        foreach (string asset in new[] { "loading.css", "loading-assets/favicon.svg", "loading-assets/favicon.png", "loading-assets/logo.png", "loading-assets/egg.png", "coffee-assets/account-character.png", "coffee-assets/coffee0.png", "coffee-assets/coffee1.png", "account.css", "coffee-assets/sad.png", "coffee-assets/Coffee.mp3" })
+        Require(File.Exists(AccountCharacterSource), "Missing registration character source: " + AccountCharacterSource);
+        Require(File.Exists("Assets/Graphics/Elements/RESTART CYCLE BUTTON.png"), "Missing cycle restart icon.");
+        Require(File.Exists("Assets/Graphics/EggOCharacter/level7.png"), "Missing cycle completion character.");
+        foreach (string asset in new[] { "loading.css", "loading-assets/favicon.svg", "loading-assets/favicon.png", "loading-assets/logo.png", "loading-assets/egg.png", "coffee-assets/coffee0.png", "coffee-assets/coffee1.png", "account.css", "coffee-assets/sad.png", "coffee-assets/Coffee.mp3" })
             Require(File.Exists(root + asset), "Missing modal asset: " + asset);
         for (int i = 1; i <= 5; i++) Require(File.Exists(root + "coffee-assets/coffee" + i + ".png"), "Missing coffee frame " + i);
         foreach (string file in Directory.GetFiles(root, "*", SearchOption.AllDirectories))
@@ -87,6 +98,8 @@ public sealed class SandboxBuildPreflight : IPreprocessBuildWithReport, IPostpro
             Directory.CreateDirectory(Path.Combine(fixture, "Build"));
             File.WriteAllText(Path.Combine(fixture, "index.html"), "<!-- Local validation fixture, not a WebGL build. -->");
             CopyHostingConfiguration(fixture);
+            Require(File.ReadAllBytes(Path.Combine(fixture, "coffee-assets", "account-character.png"))
+                .SequenceEqual(File.ReadAllBytes(AccountCharacterSource)), "Registration character export mismatch.");
             Require(File.ReadAllText(Path.Combine(fixture, ".htaccess")) == File.ReadAllText("Deployment/WebGL/root.htaccess"), "Root hosting copy mismatch.");
             Require(File.ReadAllText(Path.Combine(fixture, "Build", ".htaccess")) == File.ReadAllText("Deployment/WebGL/build.htaccess"), "Build hosting copy mismatch.");
             RegistrationFlowAudit.Run();

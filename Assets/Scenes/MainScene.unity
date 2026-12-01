@@ -8406,6 +8406,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: 
   Canvas: {fileID: 1976718635}
+  RestartIcon: {fileID: 21300000, guid: d87dba6ac5f061219d266c11dd567b51, type: 3}
   pointsMap:
   - {fileID: 1300252748}
   - {fileID: 698106333}

@@ -50,7 +50,7 @@ test("paid start waits for an online transaction and writes a level-scoped serve
     const app = setup({ completedLevel: 2 }, { environment });
     assert.equal(await app.backend.beginSession("alice", 3), true);
     assert.equal(app.writes.length, 0, "Starting must not advance progress");
-    assert.equal(JSON.stringify(app.permitWrites), JSON.stringify([{ id: "3", level: 3, startedAt: "SERVER_TIME" }]));
+    assert.equal(JSON.stringify(app.permitWrites), JSON.stringify([{ id: "3", level: 3, cycle: 0, startedAt: "SERVER_TIME" }]));
     await assert.rejects(() => app.backend.beginSession("alice", 4.5));
     await assert.rejects(() => app.backend.beginSession("alice", 2));
   }
@@ -82,7 +82,25 @@ test("transaction retains greater remote progress and avoids unnecessary writes"
   assert.equal(await app.backend.saveProgress("alice", 2), 6);
   assert.equal(app.writes.length, 0);
   assert.equal(await app.backend.saveProgress("alice", 7), 7);
-  assert.deepEqual(Object.keys(app.writes[0]).sort(), ["completedLevel", "updatedAt"]);
+  assert.deepEqual(Object.keys(app.writes[0]).sort(), ["completedLevel", "cycle", "progressRevision", "updatedAt"]);
+});
+
+test("reset requires a completed cycle, writes only progress, and rejects old-cycle saves and receipts", async () => {
+  const app = setup({ completedLevel: 7, cycle: 2, progressRevision: 12, createdAt: 'original' });
+  assert.equal(await app.backend.resetProgress('alice', 2), 3);
+  assert.equal(app.getRecord().completedLevel, 0);
+  assert.equal(app.getRecord().cycle, 3);
+  assert.equal(app.getRecord().progressRevision, 13);
+  assert.equal(app.getRecord().createdAt, 'original');
+  assert.deepEqual(Object.keys(app.writes[0]).sort(), ['completedLevel', 'cycle', 'progressRevision', 'updatedAt']);
+  assert.equal(app.permitWrites.length, 0);
+  await assert.rejects(() => app.backend.saveProgress('alice', 7, 2), /cycle-changed/);
+  await assert.rejects(() => app.backend.beginSession('alice', 7, 2), /cycle-changed/);
+  await assert.rejects(() => app.backend.resetProgress('alice', 3), /cycle-not-complete/);
+  assert.equal(await app.backend.saveProgress('alice', 1, 3), 1);
+  assert.equal(app.getRecord().progressRevision, 14);
+  for (const value of [undefined, { completedLevel: 6 }, { completedLevel: 7, cycle: 1 }])
+    await assert.rejects(() => setup(value).backend.resetProgress('alice', 0));
 });
 
 test("access reader accepts Firestore timestamps and missing access grants nothing", () => {

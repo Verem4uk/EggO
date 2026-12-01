@@ -23,7 +23,11 @@ namespace UnityEngine
         public static Sprite Create(Texture2D texture, Rect rect, Vector2 pivot) => new Sprite();
     }
     public static class Time { public static float time; }
-    public static class Mathf { public static int Min(int a, int b) => Math.Min(a, b); }
+    public static class Mathf
+    {
+        public static int Min(int a, int b) => Math.Min(a, b);
+        public static int Clamp(int value, int min, int max) => Math.Clamp(value, min, max);
+    }
     public static class Random
     {
         private static System.Random Generator = new System.Random(42);
@@ -37,6 +41,7 @@ namespace UnityEngine
     }
     public static class PlayerPrefs
     {
+        public static void Save() { }
         private static readonly Dictionary<string, int> Values = new();
         public static void SetInt(string key, int value) => Values[key] = value;
         public static int GetInt(string key) => Values.TryGetValue(key, out int value) ? value : 0;

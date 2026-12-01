@@ -69,7 +69,8 @@
     'sign_up', 'login', 'account_error', 'paywall_view', 'paywall_close', 'view_item_list', 'select_item', 'begin_checkout',
     'checkout_error', 'checkout_redirect', 'access_granted', 'access_expired', 'billing_portal_open', 'language_change',
     'checkout_return_verified', 'checkout_return_cancelled', 'checkout_return_pending', 'checkout_return_error',
-    'feedback_open', 'feedback_sent', 'feedback_error', 'exit_feedback_view', 'exit_feedback_answer', 'exit_feedback_close']);
+    'feedback_open', 'feedback_sent', 'feedback_error', 'exit_feedback_view', 'exit_feedback_answer', 'exit_feedback_close',
+    'cycle_complete_view', 'cycle_reset_open', 'cycle_reset_confirm', 'cycle_reset_success', 'cycle_reset_error']);
   const reasons = new Set(['unknown', 'network', 'popup_closed', 'popup_blocked', 'cancelled', 'load_error', 'unavailable',
     'permission_denied', 'sign_in_required', 'access_already_owned', 'subscription_already_exists', 'checkout_already_open',
     'checkout_expired', 'checkout_not_enabled', 'cancel_renewal_before_permanent', 'invalid_destination', 'environment_mismatch',

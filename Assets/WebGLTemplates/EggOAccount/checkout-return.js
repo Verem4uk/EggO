@@ -109,7 +109,6 @@
       if (purchase.offer === "permanent") title.textContent = t.successForever;
     }
     description.textContent = state === "login" ? t.loginBody : t[state + "Body"] || t.waitingBody;
-    if (state !== "success") image.src = asset(state === "cancelled" ? "sad.png" : "coffee1.png");
     badge.textContent = state === "success" && purchase ? (purchase.offer === "level_24h" ? t.level + " " + purchase.level + " · " + t.hours : t[purchase.offer]) : "EggO";
     accessDetail.textContent = "";
     if (state === "success" && purchase && purchase.offer === "subscription" && Number.isSafeInteger(purchase.expiresAt) && purchase.expiresAt > 0) {
@@ -139,6 +138,7 @@
     reviewStatus.textContent = reviewMessage ? t[reviewMessage] : "";
   }
   function display(next) {
+    // Assign artwork only for a requested screen, never during background renders.
     state = next; image.src = asset(next === "cancelled" ? "sad.png" : "coffee1.png"); render();
     if (!dialog.open) dialog.showModal();
     sync();

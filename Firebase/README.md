@@ -72,7 +72,10 @@ updatedAt: server timestamp
 ```
 
 Auth stores the Google identity; the profile does not duplicate email/name.
-Profile creation imports only guest completion of level 1. Progress from old
+Guest completion is kept only in the running page's memory; reloading without
+signing in starts again at level 0. Unity PlayerPrefs is used only for language,
+never for completed levels. Firestore owns signed-in progress.
+Profile creation imports only guest completion of level 1 from the current page. Progress from old
 token-based access is not silently imported into another account.
 
 `eggoUsers/{firebaseUid}/purchases/{orderId}` (future payment backend):
@@ -230,9 +233,47 @@ The player no longer renders a floating account button or Statistics button/pane
 The existing EggO0 character on the level map opens EggoAccount.open() through
 Controller.OpenAccount and the WebGL bridge, without a separate text button.
 The registration dialog uses the same character and explains this entry point in
-English, Polish and Russian. The native character button requires a new player build. Level-gated
+English, Polish and Russian. `Assets/Graphics/EggOCharacter/EggO0.png` is its only
+source image. The WebGL post-build step and server packager export it as
+`coffee-assets/account-character.png`; the WebGL template contains no duplicate PNG.
+The native character button requires a new player build. Level-gated
 Google registration remains functional and can reopen after closing. The standalone
 server sandbox diagnostic page retains its account button for testing. Statistics
 are default-on in the public preset, with prior explicit opt-outs respected; the
 payment and analytics environments remain sandbox. Existing player HTML/CSS/JS
 under Build/EggOWeb were updated locally too; no upload was performed.
+
+Purchase and checkout-result dialogs leave their image `src` unset at ordinary
+game startup. Payment artwork is assigned when the paywall opens; cancellation
+artwork is assigned when feedback opens. Language/account updates do not trigger
+these downloads. Success animation frames and sound remain deferred until verified
+payment success, so hidden purchase dialogs do not compete with Unity loading.
+
+The WebGL page preloads the player loader/framework as scripts and data/WASM as
+anonymous fetches from its head. Unity reuses these responses after the existing
+ordered web SDK initialization; account and entitlement gates are unchanged.
+`game_loaded.elapsed_ms` includes the whole navigation, including early downloads.
+
+## Completed cycles and reset
+
+A profile has a nonnegative `cycle` (legacy profiles default to 0) and
+`progressRevision`. A reset is a Firestore transaction permitted only at
+completedLevel 7; it writes completedLevel 0, increments cycle/revision, and leaves
+purchases and entitlements untouched. Every progress update increments its revision;
+old clients without the revision protocol cannot restore old progress. Session
+receipts and pending local save queues are scoped to the cycle. In-flight sessions
+are abandoned if a newer cycle arrives from another device.
+
+The native restart arrow is shown only at completedLevel 7. The map reserves space
+below its seventh level for the arrow. The completion dialog is requested from the
+map transition's completion callback, before input is enabled. Its exposure marker
+is per account/cycle/tab in sessionStorage; Later keeps every completed level open.
+The reset confirmation remains available from the arrow. All three game languages
+are supported. Language is explicitly restored from `eggo.language` in browser
+localStorage. Reset never changes that preference.
+
+Publish the entire updated firestore.rules together with the new WebGL deployment.
+The previous monotonic rules reject reset/revision fields; older clients cannot
+save with the new rules. No Firebase Blaze plan or server purchase change is needed.
+After publication, Server/tools/test-cycle-reset.php tests both namespaces with
+isolated temporary Auth/Firestore fixtures and cleans them up.

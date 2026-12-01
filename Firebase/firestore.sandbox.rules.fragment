@@ -1,40 +1,16 @@
-// Merge INSIDE match /databases/{database}/documents in the CURRENT rules.
-// Requires shared startedPaidLevel/validLevelStart helpers from firestore.rules.
-// Preserve existing review rules. These rules never allow clients to write purchases.
-match /eggoSandboxUsers/{uid} {
-  function sandboxOwner() { return request.auth != null && request.auth.uid == uid; }
-  function sandboxAccess(level) {
-    let path = /databases/$(database)/documents/eggoSandboxUsers/$(uid)/entitlements/current;
-    return exists(path) && (
-      get(path).data.get('permanent', false) == true ||
-      get(path).data.get('subscriptionExpiresAt', timestamp.value(0)) > request.time ||
-      get(path).data.get('levelExpiresAt', {}).get(string(level), timestamp.value(0)) > request.time);
-  }
-  allow read: if sandboxOwner();
-  allow create: if sandboxOwner()
-    && request.resource.data.keys().hasAll(['schemaVersion', 'completedLevel', 'createdAt', 'updatedAt'])
-    && request.resource.data.keys().hasOnly(['schemaVersion', 'completedLevel', 'createdAt', 'updatedAt'])
-    && request.resource.data.schemaVersion == 1
-    && request.resource.data.completedLevel is int
-    && request.resource.data.completedLevel >= 0 && request.resource.data.completedLevel <= 1
-    && request.resource.data.createdAt == request.time && request.resource.data.updatedAt == request.time;
-  allow update: if sandboxOwner()
-    && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['completedLevel', 'updatedAt'])
-    && request.resource.data.completedLevel is int
-    && request.resource.data.completedLevel >= resource.data.completedLevel
-    && request.resource.data.completedLevel <= 7
-    && request.resource.data.updatedAt == request.time
-    && (request.resource.data.completedLevel == resource.data.completedLevel
-      || request.resource.data.completedLevel <= 2 || sandboxAccess(request.resource.data.completedLevel)
-      || startedPaidLevel('eggoSandboxUsers', uid, request.resource.data.completedLevel));
-  allow delete: if false;
-  match /levelStarts/{levelId} {
-    allow read: if sandboxOwner();
-    allow create, update: if sandboxOwner() && validLevelStart(levelId)
-      && sandboxAccess(request.resource.data.level);
-    allow delete: if false;
-  }
-  match /purchases/{purchaseId} { allow read: if sandboxOwner(); allow write: if false; }
-  match /entitlements/{entitlementId} { allow read: if sandboxOwner(); allow write: if false; }
-}
-// eggoSandboxEvents stays server-only; add no client rule for it.
+// Sandbox block from firestore.rules. Requires its owner/createProgress/updateProgress/validLevelStart/paidAccess helpers.
+// Publish the complete firestore.rules file when upgrading the cycle protocol.
+    match /eggoSandboxUsers/{uid} {
+      allow read: if owner(uid);
+      allow create: if owner(uid) && createProgress();
+      allow update: if owner(uid) && updateProgress('eggoSandboxUsers', uid);
+      allow delete: if false;
+      match /levelStarts/{levelId} {
+        allow read: if owner(uid);
+        allow create, update: if owner(uid) && validLevelStart('eggoSandboxUsers', uid, levelId)
+          && paidAccess('eggoSandboxUsers', uid, request.resource.data.level);
+        allow delete: if false;
+      }
+      match /purchases/{purchaseId} { allow read: if owner(uid); allow write: if false; }
+      match /entitlements/{entitlementId} { allow read: if owner(uid); allow write: if false; }
+    }

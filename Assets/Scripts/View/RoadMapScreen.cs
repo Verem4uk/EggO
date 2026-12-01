@@ -1,6 +1,8 @@
 using DG.Tweening;
 using TMPro;
 using UnityEngine;
+using UnityEngine.UI;
+using System;
 
 public class RoadMapScreen : MonoBehaviour
 {
@@ -8,6 +10,28 @@ public class RoadMapScreen : MonoBehaviour
     public PointMap[] pointsMap;
     [SerializeField] private TranslatableText[] translatableTexts;
     [SerializeField] private TextMeshProUGUI EggOText;
+    [SerializeField] private Sprite RestartIcon;
+    private Button RestartButton;
+    private Image RestartImage;
+
+    public void ConfigureCycleReset(Action onClick)
+    {
+        if (RestartButton != null || RestartIcon == null) return;
+        var owner = new GameObject("RestartCycle", typeof(RectTransform), typeof(CanvasRenderer), typeof(Image), typeof(Button));
+        owner.SetActive(false);
+        owner.transform.SetParent(GetComponent<PortraitCanvas>().ContentRect, false);
+        var rect = owner.GetComponent<RectTransform>();
+        rect.anchorMin = rect.anchorMax = new Vector2(0.5f, 0f);
+        rect.pivot = new Vector2(0.5f, 0.5f);
+        rect.anchoredPosition = new Vector2(0f, 80f);
+        rect.sizeDelta = new Vector2(110f, 110f);
+        RestartImage = owner.GetComponent<Image>();
+        RestartImage.sprite = RestartIcon; RestartImage.preserveAspect = true;
+        RestartButton = owner.GetComponent<Button>();
+        RestartButton.targetGraphic = RestartImage;
+        RestartButton.transition = Selectable.Transition.None;
+        RestartButton.onClick.AddListener(() => onClick());
+    }
     public float delayBeforeStart = 0.5f;
     [SerializeField, Min(0)] private float pointHideStagger = 0.2f;
 
@@ -29,6 +53,14 @@ public class RoadMapScreen : MonoBehaviour
         EggOText.color = color;
         var sequence = DOTween.Sequence().Pause();
         sequence.Join(Canvas.ShowSequence(enableInput: false));
+        bool completeCycle = completedLevel == pointsMap.Length;
+        GetComponent<PortraitScreenLayout>()?.SetCycleResetVisible(completeCycle);
+        if (RestartButton != null)
+        {
+            RestartButton.gameObject.SetActive(completeCycle);
+            RestartButton.interactable = completeCycle;
+            RestartImage.color = new Color(1f, 1f, 1f, 0f);
+        }
         float cursor = Mathf.Max(0f, delayBeforeStart);
         sequence.Insert(cursor, EggOText.DOFade(1f, 0.5f).SetEase(Ease.Linear));
         foreach (var point in pointsMap)
@@ -46,6 +78,7 @@ public class RoadMapScreen : MonoBehaviour
             else unlock.Kill();
             cursor += duration;
         }
+        if (completeCycle && RestartImage != null) sequence.Append(RestartImage.DOFade(1f, 0.3f));
         return sequence;
     }
 
