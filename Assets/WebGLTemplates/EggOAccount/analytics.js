@@ -62,6 +62,7 @@
   const offers = {
     level_24h: { name: 'EggO Level 24h', price: 10 },
     subscription: { name: 'EggO Monthly', price: 50 },
+    annual: { name: 'EggO Annual', price: 500 },
     permanent: { name: 'EggO Forever', price: 500 }
   };
   const events = new Set(['game_load_start', 'game_loaded', 'game_load_error', 'level_start', 'level_end', 'level_complete',

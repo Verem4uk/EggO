@@ -133,3 +133,8 @@
 #eggo-cycle-dialog [hidden] { display:none; }
 
 #eggo-cycle-dialog h2:focus { outline: none; }
+#eggo-welcome-offer { margin:16px 0; padding:14px; border:1px solid #c9b272; border-radius:16px; background:#f7f0db; }
+#eggo-welcome-offer strong { color:#b52f2f; font-size:19px; }
+#eggo-welcome-offer p { margin:8px 0 0; font-size:13px; }
+#eggo-welcome-countdown { font-variant-numeric:tabular-nums; }
+.eggo-offer-original { display:block; font-size:12px; font-weight:400; opacity:.7; margin-top:3px; }

@@ -11,6 +11,8 @@ final class Checkout
         private readonly StripeGateway $stripe,
         private readonly JsonFiles $files,
         private readonly ?\Closure $guard = null,
+        private readonly ?\Closure $welcome = null,
+        private readonly ?\Closure $coupon = null,
     ) {
         if (($catalogue['environment'] ?? '') !== 'sandbox' || ($catalogue['currency'] ?? '') !== 'pln') {
             throw new Problem(503, 'sandbox_catalogue_required');
@@ -32,7 +34,9 @@ final class Checkout
     private function createLocked(string $uid, array $input): array
     {
         if ($uid === '' || strlen($uid) > 128) { throw new Problem(401, 'invalid_identity'); }
-        if (array_diff(array_keys($input), ['offer', 'level', 'requestId', 'locale', 'analytics'])) { throw new Problem(422, 'unknown_fields'); }
+        if (array_diff(array_keys($input), ['offer', 'level', 'requestId', 'locale', 'analytics', 'expectedAmountMinor'])) { throw new Problem(422, 'unknown_fields'); }
+        $expectedAmount = $input['expectedAmountMinor'] ?? null;
+        if ($expectedAmount !== null && (!is_int($expectedAmount) || $expectedAmount <= 0)) throw new Problem(422, 'invalid_expected_amount');
         $analytics = AnalyticsContext::parse($input['analytics'] ?? null);
         $offer = $input['offer'] ?? null;
         $requestId = $input['requestId'] ?? null;
@@ -48,13 +52,14 @@ final class Checkout
 
         $orderId = hash('sha256', $this->config['firebaseProjectId'] . ':sandbox:' . $uid . ':' . $requestId);
         $key = 'checkout-' . $orderId;
-        return $this->files->locked($key, function () use ($key, $orderId, $uid, $offer, $level, $selected, $locale, $analytics): array {
+        return $this->files->locked($key, function () use ($key, $orderId, $uid, $offer, $level, $selected, $locale, $analytics, $expectedAmount): array {
             $existing = $this->files->read($key);
             if ($existing !== null) {
                 if ($existing['offer'] !== $offer || $existing['level'] !== $level || $existing['locale'] !== $locale) {
                     throw new Problem(409, 'request_id_reused');
                 }
                 if ($existing['expiresAt'] <= time()) { throw new Problem(409, 'checkout_expired'); }
+                if ($expectedAmount !== null && $expectedAmount !== ($existing['amountMinor'] ?? $selected['amountMinor'])) throw new Problem(409, 'offer_changed');
                 if (isset($existing['response'])) { return $existing['response']; }
                 $parameters = $existing['parameters'];
                 $priceId = $existing['priceId'];
@@ -69,6 +74,11 @@ final class Checkout
                 return $id;
             });
             if ($this->guard !== null) { ($this->guard)($uid, $offer, $level, $customerId); }
+            $promotion = $this->welcome ? ($this->welcome)($uid, $customerId) : ['eligible'=>false];
+            $discounted = ($promotion['eligible'] ?? false) === true;
+            if ($expectedAmount !== null && $expectedAmount !== ($discounted ? intdiv($selected['amountMinor'], 2) : $selected['amountMinor'])) throw new Problem(409, 'offer_changed');
+            $discountId = $discounted && $this->coupon ? ($this->coupon)() : null;
+            if ($discounted && !$discountId) throw new Problem(503, 'welcome_coupon_required');
             $metadata = ['firebase_uid' => $uid, 'firebase_project' => $this->config['firebaseProjectId'],
                 'environment' => 'sandbox', 'offer' => $offer, 'order_id' => $orderId];
             if ($level !== null) {
@@ -91,12 +101,18 @@ final class Checkout
                 'adaptive_pricing' => ['enabled' => false],
                 'automatic_tax' => ['enabled' => false],
             ];
-            $parameters[$offer === 'subscription' ? 'subscription_data' : 'payment_intent_data'] = ['metadata' => $metadata];
+            if ($discountId) {
+                unset($parameters['allow_promotion_codes']);
+                $parameters['discounts'] = [['coupon'=>$discountId]];
+            }
+            $parameters[$selected['checkoutMode'] === 'subscription' ? 'subscription_data' : 'payment_intent_data'] = ['metadata' => $metadata];
             // Persist exact Stripe parameters before making the request. If a
             // network response is lost, retrying must reuse expires_at as well
             // as the Stripe idempotency key, rather than changing the request.
             $existing = ['uid' => $uid, 'offer' => $offer, 'level' => $level, 'locale' => $locale,
-                'priceId' => $priceId, 'expiresAt' => $expiresAt, 'parameters' => $parameters, 'analytics' => $analytics];
+                'priceId' => $priceId, 'expiresAt' => $expiresAt, 'parameters' => $parameters, 'analytics' => $analytics,
+                'baseAmountMinor'=>$selected['amountMinor'], 'amountMinor'=>$discounted ? intdiv($selected['amountMinor'], 2) : $selected['amountMinor'],
+                'welcomeDiscount'=>$discounted];
             $this->files->write($key, $existing);
             }
             $session = $this->stripe->createSession($parameters, 'checkout-' . $orderId);
@@ -129,7 +145,7 @@ final class Checkout
             throw new Problem(503, 'catalogue_mismatch');
         }
         if ($expected['checkoutMode'] === 'subscription') {
-            if (($price['type'] ?? '') !== 'recurring' || ($price['recurring']['interval'] ?? '') !== 'month' ||
+            if (($price['type'] ?? '') !== 'recurring' || ($price['recurring']['interval'] ?? '') !== $expected['recurringInterval'] ||
                 ($price['recurring']['interval_count'] ?? null) !== 1 ||
                 ($price['recurring']['usage_type'] ?? '') !== 'licensed') {
                 throw new Problem(503, 'catalogue_mismatch');

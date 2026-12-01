@@ -14,14 +14,15 @@ final class AnalyticsEvents
         $result = [];
         foreach ($record['transactions'] ?? [] as $transaction) {
             $offer = $transaction['offer'] ?? '';
-            $expected = ['level_24h' => 1000, 'subscription' => 5000, 'permanent' => 50000][$offer] ?? 0;
-            if (!$expected || ($transaction['amountMinor'] ?? 0) !== $expected ||
+            $base = ['level_24h' => 1000, 'subscription' => 5000, 'annual' => 50000, 'permanent' => 50000][$offer] ?? 0;
+            $expected = $transaction['amountMinor'] ?? 0;
+            if (!$base || !in_array($expected, [$base, intdiv($base, 2)], true) ||
                 !preg_match('/^(cs_test_|cs_live_|in_)[A-Za-z0-9_]+$/D', $transaction['id'] ?? '')) continue;
             $params = ['transaction_id' => $transaction['id'], 'currency' => 'PLN', 'value' => $expected / 100,
                 'app_environment' => $environment, 'offer' => $offer, 'engagement_time_msec' => 1];
             if ($now - ($context['capturedAt'] ?? 0) <= 86400 && preg_match('/^\d{1,20}$/D', $context['sessionId'] ?? ''))
                 $params['session_id'] = $context['sessionId'];
-            $item = ['item_id' => 'eggo_' . $offer, 'item_name' => ['level_24h' => 'EggO Level 24h', 'subscription' => 'EggO Monthly', 'permanent' => 'EggO Forever'][$offer],
+            $item = ['item_id' => 'eggo_' . $offer, 'item_name' => ['level_24h' => 'EggO Level 24h', 'subscription' => 'EggO Monthly', 'annual' => 'EggO Annual', 'permanent' => 'EggO Forever'][$offer],
                 'price' => $expected / 100, 'quantity' => 1];
             if ($offer === 'level_24h') {
                 $level = $transaction['level'] ?? 0;

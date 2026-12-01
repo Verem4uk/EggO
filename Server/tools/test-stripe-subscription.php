@@ -9,28 +9,48 @@ try {
     if (!preg_match('/^sk_test_[A-Za-z0-9]+$/D', $config['stripeSecretKey'])) { throw new RuntimeException('Sandbox required'); }
     $stripe = new \Stripe\StripeClient($config['stripeSecretKey']);
     $catalogue = json_decode(file_get_contents(__DIR__ . '/../../Firebase/stripe-products.sandbox.json'), true);
-    $product = $stripe->products->retrieve($catalogue['offers']['subscription']['productId'], ['expand' => ['default_price']]);
+    $offer = ($argv[1] ?? '') === 'annual' ? 'annual' : 'subscription';
+    $discounted = ($argv[2] ?? '') === 'welcome';
+    $base = $catalogue['offers'][$offer]['amountMinor'];
+    $amount = $discounted ? intdiv($base, 2) : $base;
+    $product = $stripe->products->retrieve($catalogue['offers'][$offer]['productId'], ['expand' => ['default_price']]);
     $price = $product->default_price;
-    if ($price->livemode !== false || $price->unit_amount !== 5000 || $price->currency !== 'pln') { throw new RuntimeException('Catalogue mismatch'); }
+    if ($price->livemode !== false || $price->unit_amount !== $base || $price->currency !== 'pln' || $price->recurring->interval !== $catalogue['offers'][$offer]['recurringInterval']) { throw new RuntimeException('Catalogue mismatch'); }
     $run = bin2hex(random_bytes(8));
     $uid = 'eggo-stripe-integration-' . $run;
     $tag = 'eggo-integration';
     $orderId = hash('sha256', $uid);
-    $metadata = ['firebase_project' => $tag, 'environment' => 'sandbox', 'firebase_uid' => $uid, 'offer' => 'subscription', 'order_id' => $orderId];
+    $metadata = ['firebase_project' => $tag, 'environment' => 'sandbox', 'firebase_uid' => $uid, 'offer' => $offer, 'order_id' => $orderId];
     $customer = $stripe->customers->create(['description' => 'EggO sandbox integration fixture ' . $run,
         'metadata' => ['source' => 'eggo-integration'], 'payment_method' => 'pm_card_visa',
         'invoice_settings' => ['default_payment_method' => 'pm_card_visa']]);
     $files = new \EggO\Payments\JsonFiles(__DIR__ . '/../.tools/stripe-integration-' . $run);
-    $files->write('checkout-' . $orderId, ['uid' => $uid, 'offer' => 'subscription', 'level' => null,
+    $files->write('checkout-' . $orderId, ['uid' => $uid, 'offer' => $offer, 'level' => null,
+        'baseAmountMinor'=>$base, 'amountMinor'=>$amount, 'analytics'=>['consent'=>true,'clientId'=>'123.456','sessionId'=>'123','capturedAt'=>time()],
         'priceId' => $price->id, 'parameters' => ['customer' => $customer->id]]);
-    $subscription = $stripe->subscriptions->create(['customer' => $customer->id,
-        'items' => [['price' => $price->id]], 'metadata' => $metadata]);
+    $args = ['customer' => $customer->id, 'items' => [['price' => $price->id]], 'metadata' => $metadata];
+    if ($discounted) {
+        $emptyLedger = new class implements \EggO\Payments\PaymentLedger {
+            public function access(string $uid): array {return \EggO\Payments\AccessGrants::aggregate([]);}
+            public function apply(string $e, string $u, string $p, array $v): void {}
+        };
+        $billing = new \EggO\Payments\Billing($config, $files, $emptyLedger);
+        $args['discounts'] = [['coupon'=>$billing->welcomeCoupon()]];
+    }
+    $subscription = $stripe->subscriptions->create($args);
     $subscriptionId = $subscription->id;
     $reader = new \EggO\Payments\StripePurchases($config['stripeSecretKey'], $tag, $files);
     $target = ['kind' => 'subscription', 'id' => $subscriptionId];
     $first = $reader->snapshot($target);
     if ($first['purchase']['revoked'] || $first['purchase']['expiresAt'] <= time()) { throw new RuntimeException('Paid subscription not granted'); }
     echo "PASS: real Stripe sandbox subscription, invoice/payment/charge retrieval and paid period validation.\n";
+    $invoice = $stripe->invoices->retrieve($subscription->latest_invoice);
+    if ($invoice->amount_paid !== $amount || count($first['transactions']) !== 1 || $first['transactions'][0]['amountMinor'] !== $amount) {
+        throw new RuntimeException('Discounted price or revenue mismatch');
+    }
+    $aggregate = \EggO\Payments\AccessGrants::aggregate([$first['purchase']]);
+    if ($aggregate['permanent'] || $aggregate['subscriptionExpiresAt'] !== $first['purchase']['expiresAt']) throw new RuntimeException('Subscription became permanent');
+    echo "PASS: $offer paid amount $amount minor PLN; exact revenue and expiring access.\n";
     $stripe->subscriptions->update($subscriptionId, ['cancel_at_period_end' => true]);
     $cancel = $reader->snapshot($target);
     if (!$cancel['purchase']['cancelAtPeriodEnd'] || $cancel['purchase']['expiresAt'] !== $first['purchase']['expiresAt']) {

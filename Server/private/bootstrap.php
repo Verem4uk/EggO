@@ -42,6 +42,10 @@ return static function (string $purpose = 'checkout'): array {
         new \EggO\Payments\GoogleAccessToken($accountPath, $config['firebaseProjectId'], $files));
     $purchases = new \EggO\Payments\StripePurchases($config['stripeSecretKey'], $config['firebaseProjectId'], $files);
     $billing = new \EggO\Payments\Billing($config, $files, $ledger);
+    $registration = new \EggO\Payments\FirebaseRegistration($config['firebaseProjectId'],
+        new \EggO\Payments\GoogleAccessToken($accountPath, $config['firebaseProjectId'], $files,
+            'https://www.googleapis.com/auth/cloud-platform'), $files);
+    $welcome = new \EggO\Payments\WelcomeOffer($registration->createdAt(...), $billing->hasPaid(...));
     $stripe = new StripeApi($config['stripeSecretKey']);
     // Analytics configuration/storage must not be a dependency of Checkout or
     // access fulfillment. Initialize reporting only AFTER the ledger commit.
@@ -55,8 +59,10 @@ return static function (string $purpose = 'checkout'): array {
         'identity' => new FirebaseTokens($config['firebaseProjectId'], $certificates->forKey(...)),
         'ledger' => $ledger,
         'billing' => $billing,
+        'welcome' => $welcome,
         'checkoutStatus' => new \EggO\Payments\CheckoutStatus($files, $ledger, $stripe->retrieveSession(...), $stripe->expireSession(...), $purchases->snapshot(...)),
         'webhook' => new \EggO\Payments\Webhook($files, $ledger, $purchases->identity(...), $purchases->snapshot(...), $reportRevenue),
-        'checkout' => new Checkout($catalogue, $config, $stripe, $files, $billing->guard(...)),
+        'checkout' => new Checkout($catalogue, $config, $stripe, $files, $billing->guard(...),
+            $welcome->quote(...), $billing->welcomeCoupon(...)),
     ];
 };

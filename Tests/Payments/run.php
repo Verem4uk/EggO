@@ -41,7 +41,7 @@ final class FakeStripe implements StripeGateway {
             'id' => 'price_test_' . $id, 'product' => $id, 'active' => true, 'livemode' => false,
             'currency' => 'pln', 'unit_amount' => $expected['amountMinor'], 'billing_scheme' => 'per_unit',
             'type' => $recurring ? 'recurring' : 'one_time',
-            'recurring' => $recurring ? ['interval' => 'month', 'interval_count' => 1, 'usage_type' => 'licensed'] : null,
+            'recurring' => $recurring ? ['interval' => $expected['recurringInterval'], 'interval_count' => 1, 'usage_type' => 'licensed'] : null,
         ]];
         return $this->alterProduct ? ($this->alterProduct)($product) : $product;
     }
@@ -73,7 +73,7 @@ function input(string $offer = 'level_24h', ?int $level = 3): array {
 }
 
 try {
-    foreach (['level_24h' => 3, 'subscription' => null, 'permanent' => null] as $offer => $level) {
+    foreach (['level_24h' => 3, 'subscription' => null, 'annual' => null] as $offer => $level) {
         [$checkout, $stripe] = fixture();
         $request = input($offer, $level);
         $response = $checkout->create('alice', $request);
@@ -91,8 +91,8 @@ try {
         check($parameters['line_items'][0]['quantity'] === 1, 'Wrong quantity');
         check(($parameters['allowed_payment_method_types'] ?? []) === ['card'] && !isset($parameters['payment_method_types']),
             'Use the current Stripe API payment-method parameter');
-        check($parameters['mode'] === ($offer === 'subscription' ? 'subscription' : 'payment'), 'Wrong Checkout mode');
-        $nested = $offer === 'subscription' ? 'subscription_data' : 'payment_intent_data';
+        check($parameters['mode'] === ($offer !== 'level_24h' ? 'subscription' : 'payment'), 'Wrong Checkout mode');
+        $nested = $offer !== 'level_24h' ? 'subscription_data' : 'payment_intent_data';
         check($parameters[$nested]['metadata'] === $parameters['metadata'], 'Payment lifecycle lost identity');
         if ($level !== null) {
             check($parameters['metadata']['level'] === '3', 'Wrong selected level');

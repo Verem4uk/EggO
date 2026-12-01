@@ -16,7 +16,7 @@
       login: "Продолжить с Google", loginBody: "Войди в тот же Google-аккаунт, с которым ты открывал оплату, чтобы проверить покупку.",
       continue: "К игре", close: "Закрыть", back: "Вернуться к игре", choose: "Посмотреть варианты", retry: "Проверить ещё раз",
       feedback: "Написать свой вариант", label: "Что можно улучшить?", placeholder: "Напиши, если хочется поделиться…", privacy: "Отзыв будет публичным. Не указывай личные данные или ответы на вопросы игры.",
-      send: "Отправить отзыв", sending: "Отправляем…", sent: "Спасибо! Твой отзыв сохранён.", failed: "Не удалось отправить. Текст сохранён здесь — попробуй ещё раз.", loadingGame: "Игра ещё загружается. Подожди немного и нажми снова.", level: "Уровень", hours: "Доступ на 24 часа", subscription: "Все уровни · подписка", permanent: "Все уровни · навсегда"
+      send: "Отправить отзыв", sending: "Отправляем…", sent: "Спасибо! Твой отзыв сохранён.", failed: "Не удалось отправить. Текст сохранён здесь — попробуй ещё раз.", loadingGame: "Игра ещё загружается. Подожди немного и нажми снова.", level: "Уровень", hours: "Доступ на 24 часа", subscription: "Все уровни · подписка", annual: "Все уровни · годовая подписка", permanent: "Все уровни · навсегда"
     },
     en: {
       success: "All seven levels are open", successLevel: "Level {level} is open for 24 hours", successForever: "EggO is yours — forever", successBody: "Thank you for supporting EggO! Wishing you rewarding discoveries in your subconscious and healthy relationships with yourself and those close to you!",
@@ -27,7 +27,7 @@
       login: "Continue with Google", loginBody: "Sign in with the same Google account you used to open checkout so we can verify your purchase.",
       continue: "Play", close: "Close", back: "Back to the game", choose: "View options", retry: "Check again",
       feedback: "Write my own answer", label: "What could we improve?", placeholder: "Share a thought if you'd like…", privacy: "Feedback will be public. Please leave out personal details and your answers to game questions.",
-      send: "Send feedback", sending: "Sending…", sent: "Thank you! Your feedback is saved.", failed: "Couldn't send. Your text is still here — please try again.", loadingGame: "The game is still loading. Wait a moment and try again.", level: "Level", hours: "24-hour access", subscription: "All levels · subscription", permanent: "All levels · forever"
+      send: "Send feedback", sending: "Sending…", sent: "Thank you! Your feedback is saved.", failed: "Couldn't send. Your text is still here — please try again.", loadingGame: "The game is still loading. Wait a moment and try again.", level: "Level", hours: "24-hour access", subscription: "All levels · subscription", annual: "All levels · annual subscription", permanent: "All levels · forever"
     },
     pl: {
       success: "Wszystkie siedem poziomów jest otwartych", successLevel: "Poziom {level} jest otwarty na 24 godziny", successForever: "EggO jest teraz Twoje — na zawsze", successBody: "Dziękujemy za wsparcie EggO! Życzymy powodzenia w odkrywaniu swojej podświadomości i budowaniu zdrowych relacji ze sobą i bliskimi!",
@@ -38,7 +38,7 @@
       login: "Kontynuuj z Google", loginBody: "Zaloguj się na to samo konto Google, z którego otwarto płatność, aby sprawdzić zakup.",
       continue: "Graj dalej", close: "Zamknij", back: "Wróć do gry", choose: "Zobacz opcje", retry: "Sprawdź ponownie",
       feedback: "Napisz własną odpowiedź", label: "Co możemy poprawić?", placeholder: "Napisz, jeśli chcesz się podzielić…", privacy: "Opinia będzie publiczna. Nie podawaj danych osobowych ani odpowiedzi na pytania gry.",
-      send: "Wyślij opinię", sending: "Wysyłanie…", sent: "Dziękujemy! Twoja opinia została zapisana.", failed: "Nie udało się wysłać. Tekst pozostał tutaj — spróbuj ponownie.", loadingGame: "Gra jeszcze się ładuje. Zaczekaj chwilę i spróbuj ponownie.", level: "Poziom", hours: "Dostęp na 24 godziny", subscription: "Wszystkie poziomy · subskrypcja", permanent: "Wszystkie poziomy · na zawsze"
+      send: "Wyślij opinię", sending: "Wysyłanie…", sent: "Dziękujemy! Twoja opinia została zapisana.", failed: "Nie udało się wysłać. Tekst pozostał tutaj — spróbuj ponownie.", loadingGame: "Gra jeszcze się ładuje. Zaczekaj chwilę i spróbuj ponownie.", level: "Poziom", hours: "Dostęp na 24 godziny", subscription: "Wszystkie poziomy · subskrypcja", annual: "Wszystkie poziomy · subskrypcja roczna", permanent: "Wszystkie poziomy · na zawsze"
     }
   };
   const read = key => { try { return JSON.parse(sessionStorage.getItem(key)); } catch (_) { return null; } };
@@ -111,7 +111,7 @@
     description.textContent = state === "login" ? t.loginBody : t[state + "Body"] || t.waitingBody;
     badge.textContent = state === "success" && purchase ? (purchase.offer === "level_24h" ? t.level + " " + purchase.level + " · " + t.hours : t[purchase.offer]) : "EggO";
     accessDetail.textContent = "";
-    if (state === "success" && purchase && purchase.offer === "subscription" && Number.isSafeInteger(purchase.expiresAt) && purchase.expiresAt > 0) {
+    if (state === "success" && purchase && ["subscription", "annual"].includes(purchase.offer) && Number.isSafeInteger(purchase.expiresAt) && purchase.expiresAt > 0) {
       const date = new Date(purchase.expiresAt * 1000).toLocaleString(language, {
         year: "numeric", month: "short", day: "numeric", hour: "2-digit", minute: "2-digit", timeZoneName: "short"
       });

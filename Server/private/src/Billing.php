@@ -14,7 +14,7 @@ final class Billing
     public function guard(string $uid, string $offer, ?int $level, string $customer): void
     {
         $access = $this->ledger->access($uid);
-        if ($access['permanent'] || ($offer !== 'permanent' && $access['subscriptionExpiresAt'] > time()) ||
+        if ($access['permanent'] || ($access['subscriptionExpiresAt'] > time()) ||
             ($offer === 'level_24h' && ($access['levelExpiresAt'][$level] ?? 0) > time())) {
             throw new Problem(409, 'access_already_owned');
         }
@@ -23,7 +23,7 @@ final class Billing
             if (($subscription->metadata['firebase_project'] ?? '') === $this->config['firebaseProjectId'] &&
                 ($subscription->metadata['environment'] ?? '') === 'sandbox' &&
                 !in_array($subscription->status, ['canceled', 'incomplete_expired'], true)) {
-                if ($offer === 'subscription') { throw new Problem(409, 'subscription_already_exists'); }
+                if (in_array($offer, ['subscription', 'annual'], true)) { throw new Problem(409, 'subscription_already_exists'); }
                 if ($offer === 'permanent' && !$subscription->cancel_at_period_end) {
                     throw new Problem(409, 'cancel_renewal_before_permanent');
                 }
@@ -35,6 +35,36 @@ final class Billing
             if (($session->metadata['firebase_project'] ?? '') === $this->config['firebaseProjectId'] &&
                 ($session->metadata['environment'] ?? '') === 'sandbox') { throw new Problem(409, 'checkout_already_open'); }
         }
+    }
+    public function hasPaid(string $uid, string $customer = ''): bool
+    {
+        if ($customer === '') {
+            $saved = $this->files->read('customer-' . hash('sha256', $this->config['firebaseProjectId'] . ':sandbox:' . $uid));
+            if (!$saved) return false;
+            $customer = $saved['id'];
+        }
+        foreach ($this->stripe->checkout->sessions->all(['customer'=>$customer, 'status'=>'complete', 'limit'=>100])->autoPagingIterator() as $session) {
+            if (($session->metadata['firebase_project'] ?? '') === $this->config['firebaseProjectId'] &&
+                ($session->metadata['environment'] ?? '') === 'sandbox' &&
+                ($session->metadata['firebase_uid'] ?? '') === $uid && $session->payment_status === 'paid') return true;
+        }
+        return false;
+    }
+    public function welcomeCoupon(): string
+    {
+        return $this->files->locked('welcome-coupon-v1', function (): string {
+            $id = 'eggo-welcome-50-once-v1';
+            try { $coupon = $this->stripe->coupons->retrieve($id); }
+            catch (\Stripe\Exception\InvalidRequestException $e) {
+                if ($e->getStripeCode() !== 'resource_missing') throw $e;
+                $coupon = $this->stripe->coupons->create(['id'=>$id, 'name'=>'EggO · Welcome 50%',
+                    'percent_off'=>50, 'duration'=>'once'], ['idempotency_key'=>$id]);
+            }
+            if ($coupon->percent_off != 50 || $coupon->duration !== 'once' || !$coupon->valid || $coupon->livemode) {
+                throw new Problem(503, 'welcome_coupon_mismatch');
+            }
+            return $id;
+        });
     }
     public function portal(string $uid): array
     {

@@ -17,10 +17,12 @@
       "recurringInterval": "month",
       "recurringIntervalCount": 1
     },
-    "permanent": {
+    "annual": {
       "productId": "prod_ViD1JXrwhrqaxy",
       "amountMinor": 50000,
-      "checkoutMode": "payment"
+      "checkoutMode": "subscription",
+      "recurringInterval": "year",
+      "recurringIntervalCount": 1
     }
   }
 }

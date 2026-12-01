@@ -29,6 +29,7 @@ try {
     $response = match ($input['action']) {
         'access' => ['environment' => 'sandbox', 'access' => $app['ledger']->access($uid)],
         'portal' => $app['billing']->portal($uid),
+        'welcome' => ['environment' => 'sandbox', 'welcome' => $app['welcome']->quote($uid)],
         default => throw new \EggO\Payments\Problem(422, 'invalid_action'),
     };
     echo json_encode($response, JSON_THROW_ON_ERROR);

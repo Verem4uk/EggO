@@ -18,11 +18,32 @@ its final appearance and a new game build are separate work with the owner.
   (RS256, Google's fixed X509 keys, issuer, project, subject, expiry and times).
 - Server-validated catalogue using the three owner-supplied sandbox Product IDs.
   It resolves `default_price` and verifies active state, test mode, PLN amount,
-  one-time vs monthly, quantity and billing scheme. A mismatch fails closed.
-- 10 PLN for level 3–7 / 24 hours; 50 PLN/month; 500 PLN permanent. Only the
-  selected offer/level/request ID/locale come from the browser, never price or UID.
+  one-time vs monthly/yearly, quantity and billing scheme. A mismatch fails closed.
+- 10 PLN for level 3–7 / 24 hours; 50 PLN/month; 500 PLN/year. The old permanent
+  offer is no longer sold; historical permanent grants remain readable.
+- 50% welcome discount on one first purchase whose Checkout is opened within
+  seven days of Firebase Auth registration: 5 / 25 / 250 PLN. Registration is
+  looked up server-side with the service account (`firebaseauth.users.get`);
+  the private cache stores only its immutable creation timestamp. Successful
+  paid EggO Checkout sessions consume eligibility, even if later refunded.
+  Abandoned or expired sessions do not consume it. A coupon with `duration=once`
+  discounts only the first subscription invoice; renewals use full prices.
+- The purchase dialog has RU/EN/PL copy, discounted and original prices, and a
+  countdown using server time. Its expected price is only a comparison guard:
+  server eligibility and catalogue remain authoritative. If the offer changes,
+  Checkout is rejected and prices are refreshed before another purchase attempt.
+  Already opened Stripe sessions retain their reserved price until expiry.
+  No promotion codes or email reminders are enabled.
 - Reused Stripe customer per Firebase UID; metadata on Checkout and the future
   PaymentIntent/Subscription carries UID, project, environment, offer and level.
+
+Welcome-offer validation: `Tests/Payments/welcome.php`,
+`Tests/Payments/welcome-fulfillment.php`, and the WebGL payment UI tests.
+Opt-in network checks use `Server/tools/test-welcome-registration.php`,
+`Server/tools/test-welcome-checkout.php`, and
+`Server/tools/test-stripe-subscription.php annual welcome` (or `subscription welcome`).
+These create only temporary Auth/sandbox fixtures; subscription tests refund the
+test charge and cancel renewal. They do not deploy the local changes to OVH.
 - File locks, request limits and idempotent retries. Exact pending parameters
   are persisted before Stripe is called, including expiry, to handle lost replies.
 - Private pending records and certificate cache. These are not paid purchases.

@@ -74,7 +74,7 @@ final class CheckoutStatus
             $access = $this->ledger->access($uid);
             $fulfilled = match ($purchase['offer']) {
                 'permanent' => ($access['permanent'] ?? false) === true,
-                'subscription' => ($access['subscriptionExpiresAt'] ?? 0) >= $purchase['expiresAt'],
+                'subscription', 'annual' => ($access['subscriptionExpiresAt'] ?? 0) >= $purchase['expiresAt'],
                 'level_24h' => ($access['levelExpiresAt'][$purchase['level']] ?? 0) >= $purchase['expiresAt'],
                 default => false,
             };

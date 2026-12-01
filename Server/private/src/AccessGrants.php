@@ -12,7 +12,7 @@ final class AccessGrants
         foreach ($purchases as $purchase) {
             if (($purchase['environment'] ?? '') !== 'sandbox' || ($purchase['revoked'] ?? true)) { continue; }
             if ($purchase['offer'] === 'permanent') { $access['permanent'] = true; }
-            elseif ($purchase['offer'] === 'subscription') {
+            elseif (in_array($purchase['offer'], ['subscription', 'annual'], true)) {
                 $access['subscriptionExpiresAt'] = max($access['subscriptionExpiresAt'], $purchase['expiresAt']);
             } elseif ($purchase['offer'] === 'level_24h' && isset($access['levelExpiresAt'][$purchase['level']])) {
                 $level = $purchase['level'];
