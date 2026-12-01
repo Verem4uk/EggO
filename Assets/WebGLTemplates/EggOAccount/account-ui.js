@@ -245,7 +245,11 @@
       lastState = state;
       render();
       notify();
-      if (requestedRegistration && state.uid && state.ready) dismiss(false);
+      if (requestedRegistration && state.uid && state.ready) {
+        // Preserve the original level click before releasing Unity's modal input lock.
+        if (unity && receiver) unity.SendMessage(receiver, "CompleteAccountRegistration");
+        dismiss(false);
+      }
       for (const observer of observers) { try { observer(state); } catch (_) {} }
     });
     store.start();

@@ -116,6 +116,26 @@ public class AudioController : MonoBehaviour
         });
     }
 
+    public void ReturnToDefault()
+    {
+        Initialize();
+        CancelOperation();
+        if (AudioSource.clip == null) { SetDefault(); return; }
+        if (AudioSource.clip == DefaultAudio)
+        {
+            // Opening/refreshing the map must not restart an already playing Fable.
+            if (!AudioSource.isPlaying) AudioSource.Play();
+            FadeTo(1f);
+            return;
+        }
+        int version = OperationVersion;
+        FadeTo(0f).OnComplete(() =>
+        {
+            // A new level or exit cancels this handoff before Fable can start.
+            if (version == OperationVersion) SetDefault();
+        });
+    }
+
     public void StopImmediate()
     {
         if (AudioSource == null) return;

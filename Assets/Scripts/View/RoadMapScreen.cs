@@ -21,10 +21,11 @@ public class RoadMapScreen : MonoBehaviour
         owner.SetActive(false);
         owner.transform.SetParent(GetComponent<PortraitCanvas>().ContentRect, false);
         var rect = owner.GetComponent<RectTransform>();
-        rect.anchorMin = rect.anchorMax = new Vector2(0.5f, 0f);
+        rect.anchorMin = rect.anchorMax = new Vector2(0.5f, 1f);
         rect.pivot = new Vector2(0.5f, 0.5f);
-        rect.anchoredPosition = new Vector2(0f, 80f);
-        rect.sizeDelta = new Vector2(110f, 110f);
+        // Same top row, inset and size as language/sound in SharedControls.
+        rect.anchoredPosition = new Vector2(0f, -120f);
+        rect.sizeDelta = new Vector2(150f, 150f);
         RestartImage = owner.GetComponent<Image>();
         RestartImage.sprite = RestartIcon; RestartImage.preserveAspect = true;
         RestartButton = owner.GetComponent<Button>();
@@ -54,7 +55,6 @@ public class RoadMapScreen : MonoBehaviour
         var sequence = DOTween.Sequence().Pause();
         sequence.Join(Canvas.ShowSequence(enableInput: false));
         bool completeCycle = completedLevel == pointsMap.Length;
-        GetComponent<PortraitScreenLayout>()?.SetCycleResetVisible(completeCycle);
         if (RestartButton != null)
         {
             RestartButton.gameObject.SetActive(completeCycle);

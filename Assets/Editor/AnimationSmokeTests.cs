@@ -241,8 +241,27 @@ public static class AnimationSmokeTests
         await Settle();
         Check(source.clip == current && Mathf.Approximately(source.volume, 0.6f),
             "The current audio did not respect the user's volume.");
+        bool originalMute = source.mute;
+        source.mute = true;
+        audio.ReturnToDefault();
+        CompleteVolumeFade(audio); // Finish the level-track fade and start Fable.
+        CompleteVolumeFade(audio); // Finish the default-track fade in.
+        Check(source.clip == Field<AudioClip>(audio, "DefaultAudio") && current == null && source.mute &&
+              Mathf.Approximately(source.volume, 0.6f),
+            "Returning to the map did not restore Fable or changed mute/volume.");
+        source.mute = originalMute;
+        audio.ReturnToDefault();
+        audio.HandleAudio("next-level.mp3");
+        CompleteVolumeFade(audio);
+        await Settle();
+        var nextRequest = loader.Requests.Last();
+        var nextClip = AudioClip.Create("next-level", 64, 1, 44100, false);
+        nextRequest.CompletionSource.SetResult(nextClip);
+        await Settle();
+        CompleteVolumeFade(audio);
+        Check(source.clip == nextClip, "A stale map-music handoff replaced the new level track.");
         audio.StopImmediate();
-        Check(source.clip == null && current == null && second.Disposals == 1,
+        Check(source.clip == null && nextClip == null && second.Disposals == 1,
             "Stopping audio leaked the downloaded clip or request.");
 
         audio.HandleAudio("late.mp3");

@@ -47,6 +47,7 @@ public class Controller : MonoBehaviour
     private int LastAccountCompletedLevel;
     private int AccountCycle;
     private int PendingAccountLevel;
+    private int RegistrationLevel;
     private int PendingStartLevel;
     private int StartRequestId;
     private int AuthorizedStartLevel;
@@ -117,7 +118,8 @@ public class Controller : MonoBehaviour
             BackToMenu();
         else if (changedCycle && ActiveSession != null)
             ReturnToRoadMap();
-        else if ((changedUser || changedCycle || previousLevel != LastAccountCompletedLevel) && CurrentScreen == ScreenState.RoadMap)
+        else if ((changedUser || changedCycle || previousLevel != LastAccountCompletedLevel) &&
+                 CurrentScreen == ScreenState.RoadMap && RegistrationLevel == 0)
         {
             CancelTransition();
             var refresh = RoadMap.ShowSequence(Saver.GetLevel());
@@ -127,7 +129,18 @@ public class Controller : MonoBehaviour
     }
 
     [UnityEngine.Scripting.Preserve]
-    public void CancelAccountRegistration() => PendingAccountLevel = 0;
+    public void CancelAccountRegistration()
+    {
+        PendingAccountLevel = RegistrationLevel = 0;
+    }
+
+    [UnityEngine.Scripting.Preserve]
+    public void CompleteAccountRegistration()
+    {
+        // Only a sign-in requested by a level click may resume that level.
+        if (RegistrationLevel != 0 && CurrentScreen == ScreenState.RoadMap)
+            PendingAccountLevel = RegistrationLevel;
+    }
 
     [UnityEngine.Scripting.Preserve]
     public void ContinueAfterCheckout() => PendingCheckoutReturn = true;
@@ -137,7 +150,7 @@ public class Controller : MonoBehaviour
         if (PendingCheckoutReturn && !AccountModalOpen && !IsTransitioning)
         {
             PendingCheckoutReturn = false;
-            PendingAccountLevel = 0;
+            PendingAccountLevel = RegistrationLevel = 0;
             if (CurrentScreen == ScreenState.MainMenu) OpenRoadMap();
             else if (CurrentScreen != ScreenState.RoadMap) BackToMenu();
         }
@@ -145,12 +158,14 @@ public class Controller : MonoBehaviour
             !WebGLBridge.IsAccountReady() || !WebGLBridge.IsSignedIn()) return;
         if (CurrentScreen != ScreenState.RoadMap)
         {
-            PendingAccountLevel = 0;
+            PendingAccountLevel = RegistrationLevel = 0;
             AuthorizedStartLevel = 0;
             return;
         }
+        // Wait for imported guest progress as well as Auth before consuming the click.
+        if (PendingAccountLevel > Saver.GetLevel() + 1) return;
         int level = PendingAccountLevel;
-        PendingAccountLevel = 0;
+        PendingAccountLevel = RegistrationLevel = 0;
         PlaySession(level);
     }
 #endif
@@ -240,7 +255,7 @@ public class Controller : MonoBehaviour
         if (PendingStartLevel != 0) return;
         if (levelIndex >= 2 && (!WebGLBridge.IsAccountReady() || !WebGLBridge.IsSignedIn()))
         {
-            PendingAccountLevel = levelIndex;
+            PendingAccountLevel = RegistrationLevel = levelIndex;
             WebGLBridge.SetAccountLanguage(Root.GetLanguageIndex());
             WebGLBridge.RequestRegistration();
             return;
@@ -297,7 +312,7 @@ public class Controller : MonoBehaviour
     public void ReturnToRoadMap()
     {
 #if UNITY_WEBGL && !UNITY_EDITOR
-        PendingStartLevel = AuthorizedStartLevel = PendingAccountLevel = 0;
+        PendingStartLevel = AuthorizedStartLevel = PendingAccountLevel = RegistrationLevel = 0;
         StartRequestId++;
 #endif
         Configure();
@@ -305,7 +320,6 @@ public class Controller : MonoBehaviour
         ReleaseSession();
         SetScreens(ScreenState.RoadMap);
         Background.ToggleColor();
-        AudioController.Stop();
         var sequence = RoadMap.ShowSequence(Saver.GetLevel());
         sequence.Join(SharedButtons.DOFade(1f, buttonsFadeDuration).SetEase(Ease.Linear));
         StartTransition(sequence, ScreenState.RoadMap);
@@ -314,7 +328,7 @@ public class Controller : MonoBehaviour
     public void BackToMenu()
     {
 #if UNITY_WEBGL && !UNITY_EDITOR
-        PendingStartLevel = AuthorizedStartLevel = PendingAccountLevel = 0;
+        PendingStartLevel = AuthorizedStartLevel = PendingAccountLevel = RegistrationLevel = 0;
         StartRequestId++;
 #endif
         Configure();
@@ -331,6 +345,7 @@ public class Controller : MonoBehaviour
     private void SetScreens(ScreenState screen)
     {
         CurrentScreen = screen;
+        if (screen == ScreenState.RoadMap) AudioController.ReturnToDefault();
         MainMenuView.gameObject.SetActive(screen == ScreenState.MainMenu);
         RoadMap.gameObject.SetActive(screen == ScreenState.RoadMap);
         SessionView.gameObject.SetActive(screen == ScreenState.Session);

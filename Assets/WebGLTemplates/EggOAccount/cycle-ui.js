@@ -5,19 +5,19 @@
       body: "Ты прошёл полный цикл EggO.\n\nНо каждый запуск уровня EggO уникален: тебе попадутся новые и знакомые вопросы и картинки в новой последовательности! А к уже пройденным уровням ты вернёшься с новым опытом, чувствами и людьми рядом.\n\nНачни новый круг. Возможно, теперь знакомое откроется с неожиданной стороны!",
       resetTitle: "Начнём новый круг?", resetBody: "Прогресс прохождения сбросится. Первый уровень снова будет доступен с вопросиком, остальные откроются последовательно.",
       purchases: "Сбросится только прогресс прохождения. Все покупки сохранятся. Срок оплаченного доступа не изменится.",
-      hint: "Сброс можно выполнить и позже — нажатием на кнопку внизу экрана уровней.",
+      hint: "Сброс можно выполнить и позже — нажатием на кнопку со стрелкой вверху экрана уровней.",
       reset: "Начать заново", later: "Позже", cancel: "Отмена", saving: "Сохраняем прогресс…", busy: "Начинаем новый круг…", error: "Не удалось сбросить прогресс. Проверь соединение и попробуй снова." },
     en: { title: "The cycle is complete. The exploration continues.",
       body: "You have completed a full EggO cycle.\n\nBut every time you play an EggO level, it is unique: new and familiar questions and images appear in a different order! And you return to completed levels with new experiences, feelings and people beside you.\n\nBegin a new circle. Something familiar may reveal an unexpected side!",
       resetTitle: "Begin a new circle?", resetBody: "Your completed levels will reset. Level 1 will be playable with a question mark; the other levels will unlock in order.",
       purchases: "Only your completed levels reset. All purchases stay yours. Paid access keeps its original expiry date.",
-      hint: "You can reset your progress later using the button at the bottom of the level map.",
+      hint: "You can reset your progress later using the arrow button at the top of the level map.",
       reset: "Start again", later: "Later", cancel: "Cancel", saving: "Saving your progress…", busy: "Beginning a new circle…", error: "Could not reset your progress. Check your connection and try again." },
     pl: { title: "Cykl zakończony. Odkrywanie trwa dalej.",
       body: "Ukończyłeś pełny cykl EggO.\n\nAle każda rozgrywka na danym poziomie EggO jest wyjątkowa: nowe i znajome pytania oraz obrazki pojawią się w innej kolejności! A do ukończonych poziomów wrócisz z nowymi doświadczeniami, uczuciami i ludźmi obok.\n\nRozpocznij nowy krąg. To, co znajome, może ukazać nieoczekiwaną stronę!",
       resetTitle: "Rozpoczynamy nowy krąg?", resetBody: "Postęp zostanie wyzerowany. Poziom 1 będzie dostępny ze znakiem zapytania, a pozostałe odblokujesz kolejno.",
       purchases: "Wyzeruje się tylko postęp. Wszystkie zakupy zostają. Termin ważności opłaconego dostępu się nie zmieni.",
-      hint: "Postęp możesz wyzerować również później przyciskiem na dole ekranu poziomów.",
+      hint: "Postęp możesz wyzerować również później przyciskiem ze strzałką u góry ekranu poziomów.",
       reset: "Zacznij od nowa", later: "Później", cancel: "Anuluj", saving: "Zapisywanie postępu…", busy: "Rozpoczynamy nowy krąg…", error: "Nie udało się wyzerować postępu. Sprawdź połączenie i spróbuj ponownie." }
   };
   const make = (tag, id) => { const element = document.createElement(tag); element.id = id; return element; };

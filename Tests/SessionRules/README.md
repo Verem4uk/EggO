@@ -61,7 +61,7 @@ progress, and navigating back does not revoke progress already reached.
 | 2 | Every generated StoryTell card |
 | 3 | Every TestBlock entry, including the last image explanation |
 | 4 | Every generated Metafors card |
-| 5 | Every generated ScaryBlock card |
+| 5 | Four generated ScaryBlock cards, followed by the mandatory B-Day image |
 | 6 | Both entries of OvereatTasty and both entries of LazyBalance |
 | 7 | All four Important questions and the final generated image card |
 

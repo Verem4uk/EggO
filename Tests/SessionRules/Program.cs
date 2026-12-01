@@ -132,6 +132,25 @@ internal static class Program
             Check(Saver.GetLevel() == 0, "Repeated views counted toward progress");
         }
 
+        // Level 5 ends its image sequence with B-Day, outside the four-card random pool.
+        for (int seed = 0; seed < 30; seed++)
+        {
+            var (_, session) = Start(5, seed: seed);
+            var images = session.Plan.Questions.Where(entry => entry.Question is ImageQuestion).ToArray();
+            Check(images.Length == 5, "Shadow must contain exactly five image cards");
+            Check(images.Take(4).All(entry => !entry.Question.ImageKeys.Contains("OldPack/B-Day.png")),
+                "Mandatory Shadow card was also selected randomly");
+            Check(images[4].Question.ImageKeys.SequenceEqual(new[] { "OldPack/B-Day.png" }),
+                "Mandatory Shadow image is not fifth");
+            int beforeFinalImage = session.Plan.Questions.ToList().IndexOf(images[4]);
+            Open(session, beforeFinalImage);
+            // Merely requesting the image does not count until loading/display is confirmed.
+            Check(ReferenceEquals(session.GetQuestion(), images[4].Question), "Wrong fifth Shadow image");
+            Interrupt(session);
+            Drain(session);
+            Check(Saver.GetLevel() == 0, "Shadow completed without displaying the mandatory image");
+        }
+
         // The level 7 card is mandatory even on the earliest exit, but cannot replace Important questions.
         foreach (int position in new[] { 1, 7, 8, 9, 10 })
         {

@@ -12,5 +12,5 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 67ffdfb57993aa24e957761d3385c2bb, type: 3}
   m_Name: ScaryBlock
   m_EditorClassIdentifier: 
-  AmountForOneSession: 5
+  AmountForOneSession: 4
   Collection: {fileID: 11400000, guid: 4723c3a2c41e7eb43b7abcf8e1321266, type: 2}

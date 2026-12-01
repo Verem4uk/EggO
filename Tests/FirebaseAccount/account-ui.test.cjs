@@ -110,7 +110,20 @@ test('Google button starts sign-in; only a ready authenticated account completes
   assert.equal(app.element('eggo-account-dialog').open, false);
   assert.equal(app.account.hasAccess(2), true);
   assert.equal(app.messages.some(x => x[1] === 'CancelAccountRegistration'), false);
+  const completed = app.messages.findIndex(x => x[1] === 'CompleteAccountRegistration');
+  assert.ok(completed >= 0, 'Ready sign-in must explicitly resume the clicked level');
+  assert.ok(completed < app.messages.findLastIndex(x => x[1] === 'SetAccountModalOpen' && x[2] === '0'),
+    'Resume must be queued before Unity input is unlocked');
   assert.deepEqual(app.messages.at(-1).slice(1), ['SetAccountModalOpen', '0']);
+});
+
+test('manual account sign-in and a dismissed registration do not resume a level', async () => {
+  const manual = setup(); manual.account.open(); manual.emit({uid:'alice', ready:true});
+  assert.equal(manual.messages.some(x => x[1] === 'CompleteAccountRegistration'), false);
+  const cancelled = setup(); cancelled.account.requestRegistration();
+  await cancelled.element('eggo-account-close').click(); await cancelled.flushClose();
+  cancelled.emit({uid:'alice', ready:true});
+  assert.equal(cancelled.messages.some(x => x[1] === 'CompleteAccountRegistration'), false);
 });
 
 test('closing registration does not unlock Unity while a payment dialog is still open', async () => {

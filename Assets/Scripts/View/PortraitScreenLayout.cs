@@ -15,15 +15,6 @@ public sealed class PortraitScreenLayout : MonoBehaviour
     private Vector2 LastSize;
     private string LastText;
     private Text StartHint;
-    private float RoadMapBottom = 35f;
-
-    public void SetCycleResetVisible(bool visible)
-    {
-        float bottom = visible ? 190f : 35f;
-        if (Mathf.Approximately(bottom, RoadMapBottom)) return;
-        RoadMapBottom = bottom;
-        Refresh();
-    }
 
     private void OnEnable() => Refresh();
     private void LateUpdate()
@@ -57,7 +48,7 @@ public sealed class PortraitScreenLayout : MonoBehaviour
                 break;
             case ScreenKind.RoadMap:
                 const float low = -490f, high = 650f;
-                float top = size.y - 220f, bottom = RoadMapBottom;
+                float top = size.y - 220f, bottom = 35f;
                 float scale = Mathf.Min(1f, (size.x - 40f) / 740f, (top - bottom) / (high - low));
                 float center = size.y * 0.5f;
                 float offset = Mathf.Clamp(0f, bottom - center - low * scale, top - center - high * scale);
