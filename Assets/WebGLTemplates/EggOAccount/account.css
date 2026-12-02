@@ -1,16 +1,18 @@
 #eggo-account-dialog {
   box-sizing: border-box; width: min(420px, calc(100% - 32px)); max-height: 85dvh;
-  padding: 28px; border: 1px solid #ccc; border-radius: 18px;
-  color: #222; background: #fff; font: 16px/1.5 Arial, sans-serif;
+  padding: 22px 28px 24px; border: 1px solid #e3e0d7; border-radius: 28px;
+  color: #292c22; background: #fffefa; font: 15px/1.5 Arial, sans-serif;
+  text-align: center; overflow-y: auto; box-shadow: 0 24px 80px rgb(0 0 0 / 24%);
 }
 #eggo-account-dialog::backdrop { background: rgb(0 0 0 / 55%); }
-#eggo-account-dialog h2 { margin: 0 0 12px; font-size: 25px; }
+#eggo-account-dialog h2 { margin: 0 0 12px; font-size: 29px; line-height:1.15; letter-spacing:-.7px; }
+#eggo-account-dialog h2:focus { outline:none; }
 #eggo-account-dialog p { margin: 12px 0; overflow-wrap: anywhere; }
 #eggo-account-access { white-space: pre-line; }
 #eggo-account-error { color: #a12424; }
 #eggo-account-dialog button {
-  width: 100%; margin-top: 10px; padding: 12px; border-radius: 8px;
-  border: 1px solid #333; background: #fff; color: #222;
+  width: 100%; margin-top: 10px; padding: 13px; border-radius: 14px;
+  border: 1px solid #292c22; background: #fffefa; color: #292c22;
   font: inherit; cursor: pointer;
 }
 #eggo-account-dialog #eggo-sign-in { background: #222; color: #fff; }
@@ -32,6 +34,12 @@
 #eggo-account-dialog[data-mode="guest"] button { border-radius: 14px; padding: 13px; }
 #eggo-account-dialog[data-mode="guest"] #eggo-sign-in { background: #292c22; border-color: #292c22; }
 #eggo-account-dialog[data-mode="guest"] #eggo-account-close { border-color: transparent; background: transparent; color: #737567; margin-top: 4px; }
+#eggo-account-dialog[data-mode="account"] #eggo-account-character { width:190px; height:150px; }
+#eggo-account-dialog[data-mode="account"] #eggo-account-description { color:#737567; margin:8px 0 18px; }
+#eggo-account-dialog[data-mode="account"] #eggo-account-status { padding:14px; border-radius:14px; background:#f2efe5; font-size:14px; }
+#eggo-account-dialog[data-mode="account"] #eggo-account-access { color:#737567; font-size:13px; margin:14px 0; }
+#eggo-account-dialog[data-mode="account"] #eggo-sign-out { border-color:transparent; color:#737567; background:transparent; }
+#eggo-account-dialog[data-mode="account"] #eggo-account-close { background:#292c22; color:#fffefa; }
 @media (max-height: 700px) {
   #eggo-account-character { width: 210px; height: 150px; }
   #eggo-account-dialog[data-mode="guest"] { padding-top: 14px; padding-bottom: 14px; }

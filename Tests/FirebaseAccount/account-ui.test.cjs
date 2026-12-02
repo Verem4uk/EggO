@@ -126,6 +126,19 @@ test('manual account sign-in and a dismissed registration do not resume a level'
   assert.equal(cancelled.messages.some(x => x[1] === 'CompleteAccountRegistration'), false);
 });
 
+test('signed-in account keeps the meditating character and localized profile content', () => {
+  const app = setup(); app.account.setLanguage(2);
+  app.emit({uid:'alice', name:'Alice', completedLevel:3, ready:true, access:{permanent:true}});
+  app.account.open();
+  assert.equal(app.element('eggo-account-dialog').dataset.mode,'account');
+  assert.equal(app.element('eggo-account-character').hidden,false);
+  assert.equal(app.element('eggo-account-login-hint').hidden,true);
+  assert.equal(app.element('eggo-account-title').textContent,'Твой EggO');
+  assert.equal(app.element('eggo-account-description').textContent,'Alice');
+  assert.match(app.element('eggo-account-status').textContent,/3\/7/);
+  assert.equal(app.element('eggo-account-access').textContent,'Постоянный доступ');
+});
+
 test('closing registration does not unlock Unity while a payment dialog is still open', async () => {
   const app = setup(); app.account.requestRegistration(); app.paymentOpen(true);
   await app.element('eggo-account-close').click(); await app.flushClose();

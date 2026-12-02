@@ -44,6 +44,7 @@
   const button = document.getElementById("eggo-account-button");
   const dialog = document.getElementById("eggo-account-dialog");
   const title = document.getElementById("eggo-account-title");
+  title.tabIndex = -1;
   const character = document.getElementById("eggo-account-character");
   const description = document.getElementById("eggo-account-description");
   const loginHint = document.getElementById("eggo-account-login-hint");
@@ -79,7 +80,7 @@
     title.textContent = lastState.uid ? t.title : t.greeting;
     dialog.dataset.mode = lastState.uid ? "account" : "guest";
     dialog.lang = language;
-    if (character) character.hidden = !!lastState.uid;
+    if (character) character.hidden = false;
     description.textContent = lastState.uid ? lastState.name : t.invitation;
     if (loginHint) {
       loginHint.textContent = t.loginHint;
@@ -118,6 +119,7 @@
     if (!dialog.open) {
       previousFocus = document.activeElement;
       dialog.showModal();
+      title.focus();
       if (requestedRegistration) track("registration_view", { entry_point: "level_gate" });
     }
     notifyModal();

@@ -97,6 +97,12 @@ final class FirestoreLedger implements PaymentLedger
             }
             $purchases[$purchasePath] = $purchase;
             $access = AccessGrants::aggregate($purchases);
+            // Operator access is independent of payment/refund history. Clients
+            // cannot write entitlements; cycle resets never touch this document.
+            if (($previous['fields']['manualPermanent']['booleanValue'] ?? false) === true) {
+                $access['manualPermanent'] = true;
+                $access['permanent'] = true;
+            }
             // Client access readers and Firestore security rules use timestamps.
             $accessFields = self::fields($access);
             $stamp = fn(int $seconds): array => ['timestampValue' => gmdate('Y-m-d\TH:i:s\Z', $seconds)];
