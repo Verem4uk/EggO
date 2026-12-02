@@ -27,9 +27,9 @@ try {
     $input = $request['input'];
     if (array_keys($input) !== ['action']) { throw new \EggO\Payments\Problem(422, 'invalid_action'); }
     $response = match ($input['action']) {
-        'access' => ['environment' => 'sandbox', 'access' => $app['ledger']->access($uid)],
+        'access' => ['environment' => $app['environment'], 'access' => $app['ledger']->access($uid)],
         'portal' => $app['billing']->portal($uid),
-        'welcome' => ['environment' => 'sandbox', 'welcome' => $app['welcome']->quote($uid)],
+        'welcome' => ['environment' => $app['environment'], 'welcome' => $app['welcome']->quote($uid)],
         default => throw new \EggO\Payments\Problem(422, 'invalid_action'),
     };
     echo json_encode($response, JSON_THROW_ON_ERROR);

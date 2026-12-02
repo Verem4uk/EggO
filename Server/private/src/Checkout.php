@@ -5,6 +5,7 @@ namespace EggO\Payments;
 
 final class Checkout
 {
+    private readonly string $environment;
     public function __construct(
         private readonly array $catalogue,
         private readonly array $config,
@@ -14,8 +15,9 @@ final class Checkout
         private readonly ?\Closure $welcome = null,
         private readonly ?\Closure $coupon = null,
     ) {
-        if (($catalogue['environment'] ?? '') !== 'sandbox' || ($catalogue['currency'] ?? '') !== 'pln') {
-            throw new Problem(503, 'sandbox_catalogue_required');
+        $this->environment = PaymentEnvironment::config($config);
+        if (($catalogue['environment'] ?? '') !== $this->environment || ($catalogue['currency'] ?? '') !== 'pln') {
+            throw new Problem(503, $this->environment . '_catalogue_required');
         }
         foreach (['successUrl', 'cancelUrl'] as $key) {
             $url = $config[$key] ?? '';
@@ -34,7 +36,9 @@ final class Checkout
     private function createLocked(string $uid, array $input): array
     {
         if ($uid === '' || strlen($uid) > 128) { throw new Problem(401, 'invalid_identity'); }
-        if (array_diff(array_keys($input), ['offer', 'level', 'requestId', 'locale', 'analytics', 'expectedAmountMinor'])) { throw new Problem(422, 'unknown_fields'); }
+        if (array_diff(array_keys($input), ['offer', 'level', 'requestId', 'locale', 'analytics', 'expectedAmountMinor', 'environment'])) { throw new Problem(422, 'unknown_fields'); }
+        if (($input['environment'] ?? ($this->environment === 'sandbox' ? 'sandbox' : null)) !== $this->environment)
+            throw new Problem(409, 'environment_mismatch');
         $expectedAmount = $input['expectedAmountMinor'] ?? null;
         if ($expectedAmount !== null && (!is_int($expectedAmount) || $expectedAmount <= 0)) throw new Problem(422, 'invalid_expected_amount');
         $analytics = AnalyticsContext::parse($input['analytics'] ?? null);
@@ -50,7 +54,7 @@ final class Checkout
         $locale = $input['locale'] ?? 'auto';
         if (!in_array($locale, ['auto', 'en', 'pl', 'ru'], true)) { throw new Problem(422, 'invalid_locale'); }
 
-        $orderId = hash('sha256', $this->config['firebaseProjectId'] . ':sandbox:' . $uid . ':' . $requestId);
+        $orderId = hash('sha256', $this->config['firebaseProjectId'] . ':' . $this->environment . ':' . $uid . ':' . $requestId);
         $key = 'checkout-' . $orderId;
         return $this->files->locked($key, function () use ($key, $orderId, $uid, $offer, $level, $selected, $locale, $analytics, $expectedAmount): array {
             $existing = $this->files->read($key);
@@ -65,7 +69,7 @@ final class Checkout
                 $priceId = $existing['priceId'];
             } else {
             $priceId = $this->validatedPrice($selected);
-            $customerKey = 'customer-' . hash('sha256', $this->config['firebaseProjectId'] . ':sandbox:' . $uid);
+            $customerKey = 'customer-' . hash('sha256', $this->config['firebaseProjectId'] . ':' . $this->environment . ':' . $uid);
             $customerId = $this->files->locked($customerKey, function () use ($customerKey, $uid): string {
                 $customer = $this->files->read($customerKey);
                 if ($customer !== null) { return $customer['id']; }
@@ -80,7 +84,7 @@ final class Checkout
             $discountId = $discounted && $this->coupon ? ($this->coupon)() : null;
             if ($discounted && !$discountId) throw new Problem(503, 'welcome_coupon_required');
             $metadata = ['firebase_uid' => $uid, 'firebase_project' => $this->config['firebaseProjectId'],
-                'environment' => 'sandbox', 'offer' => $offer, 'order_id' => $orderId];
+                'environment' => $this->environment, 'offer' => $offer, 'order_id' => $orderId];
             if ($level !== null) {
                 $metadata['level'] = (string)$level;
                 $metadata['access_duration_hours'] = (string)$selected['accessDurationHours'];
@@ -117,13 +121,13 @@ final class Checkout
             }
             $session = $this->stripe->createSession($parameters, 'checkout-' . $orderId);
             $url = $session['url'] ?? '';
-            if (($session['livemode'] ?? null) !== false || !is_string($session['id'] ?? null) ||
-                !str_starts_with($session['id'], 'cs_test_') || !is_string($url) ||
+            if (($session['livemode'] ?? null) !== PaymentEnvironment::isLive($this->environment) || !is_string($session['id'] ?? null) ||
+                !str_starts_with($session['id'], $this->environment === 'live' ? 'cs_live_' : 'cs_test_') || !is_string($url) ||
                 parse_url($url, PHP_URL_SCHEME) !== 'https' || parse_url($url, PHP_URL_HOST) !== 'checkout.stripe.com' ||
                 parse_url($url, PHP_URL_USER) !== null || !is_int($session['expires_at'] ?? null)) {
                 throw new Problem(502, 'invalid_stripe_response');
             }
-            $response = ['checkoutUrl' => $url, 'checkoutSessionId' => $session['id'], 'environment' => 'sandbox'];
+            $response = ['checkoutUrl' => $url, 'checkoutSessionId' => $session['id'], 'environment' => $this->environment];
             // This is a pending checkout, NOT a purchase or proof of payment.
             $existing['expiresAt'] = $session['expires_at'];
             $existing['response'] = $response;
@@ -137,10 +141,10 @@ final class Checkout
         $product = $this->stripe->product($expected['productId']);
         $price = $product['default_price'] ?? null;
         if (($product['id'] ?? '') !== $expected['productId'] || ($product['active'] ?? false) !== true ||
-            ($product['livemode'] ?? null) !== false || !is_array($price) ||
+            ($product['livemode'] ?? null) !== PaymentEnvironment::isLive($this->environment) || !is_array($price) ||
             !is_string($price['id'] ?? null) || !str_starts_with($price['id'], 'price_') ||
             ($price['product'] ?? '') !== $expected['productId'] || ($price['active'] ?? false) !== true ||
-            ($price['livemode'] ?? null) !== false || ($price['currency'] ?? '') !== 'pln' ||
+            ($price['livemode'] ?? null) !== PaymentEnvironment::isLive($this->environment) || ($price['currency'] ?? '') !== 'pln' ||
             ($price['unit_amount'] ?? null) !== $expected['amountMinor']) {
             throw new Problem(503, 'catalogue_mismatch');
         }

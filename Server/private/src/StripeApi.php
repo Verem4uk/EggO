@@ -9,10 +9,9 @@ final class StripeApi implements StripeGateway
 {
     private readonly StripeClient $client;
 
-    public function __construct(#[\SensitiveParameter] string $secret)
+    public function __construct(#[\SensitiveParameter] string $secret, private readonly string $environment = 'sandbox')
     {
-        // First implementation is deliberately sandbox-only.
-        if (!preg_match('/^(sk|rk)_test_[A-Za-z0-9]+$/D', $secret)) { throw new Problem(503, 'sandbox_key_required'); }
+        PaymentEnvironment::key($secret, $environment);
         $this->client = new StripeClient($secret);
         $http = new \Stripe\HttpClient\CurlClient();
         $http->setConnectTimeout(5);
@@ -28,9 +27,9 @@ final class StripeApi implements StripeGateway
     public function createCustomer(string $uid, string $project, string $idempotencyKey): string
     {
         $customer = $this->client->customers->create([
-            'metadata' => ['firebase_uid' => $uid, 'firebase_project' => $project, 'environment' => 'sandbox'],
+            'metadata' => ['firebase_uid' => $uid, 'firebase_project' => $project, 'environment' => $this->environment],
         ], ['idempotency_key' => $idempotencyKey]);
-        if ($customer->livemode !== false || !is_string($customer->id)) { throw new Problem(502, 'invalid_stripe_response'); }
+        if ($customer->livemode !== PaymentEnvironment::isLive($this->environment) || !is_string($customer->id)) { throw new Problem(502, 'invalid_stripe_response'); }
         return $customer->id;
     }
 

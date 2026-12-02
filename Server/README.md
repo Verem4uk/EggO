@@ -5,18 +5,25 @@ records run on the existing OVH PHP 8.5 / Stable64 hosting. No Firebase Cloud
 Functions, Blaze plan or extra paid hosting is used. Server OAuth uses the private
 Firebase service-account JSON; this credential must never enter www or Git.
 
-The code refuses live Stripe keys and live products/prices. Creating or returning
-from Checkout does not record a purchase and does not grant game access.
-This remains **sandbox-only**, not a live commercial launch. The old public Unity
-build is unchanged. A separate `/EggO/api/sandbox.html` page exercises Google
-login and the new purchases. Source WebGL code opens the HTML purchase dialog;
-its final appearance and a new game build are separate work with the owner.
+The production WebGL preset uses **live** payments and analytics. Backend mode
+is explicit in the private `config.php`; credentials, catalogue, Stripe object
+`livemode`, local storage and Firestore paths must agree. Sandbox remains available
+with separate test keys/configuration. Creating or returning from Checkout does
+not record a purchase and does not grant game access.
+
+Live activation: `Deployment/Payments/Activate-Live.ps1` uploads source, verifies
+non-secret files by SHA256, installs private runtime configuration, then switches
+only `payments.js` and `build-config.js`. Keys are staged in ignored
+`Server/private/config.live.php` / `Server/private/var/deploy/live`, never Git or www.
+The same non-secret release files must stay synchronized in VerLemaWeb so future
+GitHub deploys retain the production mode. No Unity rebuild is required for this switch.
+The old `/EggO/api/sandbox.html` diagnostic page is not the production entry point.
 
 ## What is implemented
 
 - POST endpoint with an origin allowlist, Firebase bearer ID-token verification
   (RS256, Google's fixed X509 keys, issuer, project, subject, expiry and times).
-- Server-validated catalogue using the three owner-supplied sandbox Product IDs.
+- Server-validated catalogue using separate live and sandbox Product IDs.
   It resolves `default_price` and verifies active state, test mode, PLN amount,
   one-time vs monthly/yearly, quantity and billing scheme. A mismatch fails closed.
 - 10 PLN for level 3–7 / 24 hours; 50 PLN/month; 500 PLN/year. The old permanent
@@ -64,11 +71,17 @@ test charge and cancel renewal. They do not deploy the local changes to OVH.
 - Test return page makes no payment-success claim and sends no purchase analytics
   event. Only verified server events write paid access.
 
-Firestore uses `eggoSandboxUsers/{uid}/purchases/{hash}` and
-`eggoSandboxUsers/{uid}/entitlements/current`; receipts are server-only in
-`eggoSandboxEvents`. These never grant `eggoUsers` live access. The sandbox page
-sets `EGGO_PAYMENTS_CONFIG={enabled:true,environment:'sandbox'}`; other game builds
-default to purchases disabled and the existing live profile namespace.
+Live Firestore uses `eggoUsers/{uid}/purchases/{hash}` and
+`eggoUsers/{uid}/entitlements/current`, with server-only `eggoEvents` receipts.
+Sandbox uses `eggoSandboxUsers` and `eggoSandboxEvents`, and never grants live
+access. Test progress/purchases are not migrated to production. Operator permanent
+access is independent of purchases and survives refunds and progress resets.
+
+Read-only live account/catalogue check: `Server/tools/check-live-readiness.php`.
+`Server/tools/prepare-live-payments.php` provisions the live coupon/webhook and
+stages secrets; it creates no charge. `Server/tools/check-hosted-live.php` uses a
+temporary Auth/customer and an unpaid 5 PLN Checkout, then expires it and removes
+the customer/Auth. It never submits card details or sends a purchase analytics event.
 
 The local files `Firebase/firestore.current.rules` and `Firebase/firestore.rules`
 record the owner-provided baseline and the merged/published rules. Reviews retain

@@ -134,7 +134,7 @@
         try { if (window.EggoAnalytics) analytics = await window.EggoAnalytics.checkoutContext(); } catch (_) {}
         const discounted = quoteOwner === user.uid && quote?.eligible && quote.expiresAt * 1000 > Date.now() + serverOffset;
         const expectedAmountMinor = ({annual:50000, subscription:5000, level_24h:1000})[offer] / (discounted ? 2 : 1);
-        try { result = await send("checkout", { offer, level, requestId, locale: language, expectedAmountMinor, ...(analytics ? { analytics } : {}) }); }
+        try { result = await send("checkout", { offer, level, requestId, locale: language, environment: config.environment, expectedAmountMinor, ...(analytics ? { analytics } : {}) }); }
         catch (failure) {
           if (failure.message === "checkout_expired") { try { sessionStorage.removeItem(key); } catch (_) {} }
           if (failure.message === "offer_changed") { try { sessionStorage.removeItem(key); } catch (_) {} await loadQuote(); }

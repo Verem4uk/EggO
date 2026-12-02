@@ -11,20 +11,20 @@ final class Webhook
         'charge.refunded', 'charge.dispute.created', 'charge.dispute.updated', 'charge.dispute.closed'];
     public function __construct(private readonly JsonFiles $files, private readonly PaymentLedger $ledger,
         private readonly \Closure $identify, private readonly \Closure $snapshot,
-        private readonly ?\Closure $afterCommit = null) {}
-    public static function verify(string $body, string $signature, #[\SensitiveParameter] string $secret): array
+        private readonly ?\Closure $afterCommit = null, private readonly string $environment = 'sandbox') {PaymentEnvironment::check($environment);}
+    public static function verify(string $body, string $signature, #[\SensitiveParameter] string $secret, string $environment = 'sandbox'): array
     {
         if (strlen($body) > 1048576) { throw new Problem(413, 'request_too_large'); }
         if (!str_starts_with($secret, 'whsec_')) { throw new Problem(503, 'webhook_configuration_required'); }
         try { $event = \Stripe\Webhook::constructEvent($body, $signature, $secret, 300)->toArray(); }
         catch (\UnexpectedValueException|\Stripe\Exception\SignatureVerificationException) { throw new Problem(400, 'invalid_webhook_signature'); }
-        if (($event['livemode'] ?? null) !== false || !is_string($event['id'] ?? null) ||
-            !preg_match('/^evt_[A-Za-z0-9_]+$/D', $event['id'])) { throw new Problem(400, 'sandbox_event_required'); }
+        if (($event['livemode'] ?? null) !== PaymentEnvironment::isLive($environment) || !is_string($event['id'] ?? null) ||
+            !preg_match('/^evt_[A-Za-z0-9_]+$/D', $event['id'])) { throw new Problem(400, $environment . '_event_required'); }
         return $event;
     }
     public function handle(array $event): void
     {
-        if (($event['livemode'] ?? null) !== false) { throw new Problem(400, 'sandbox_event_required'); }
+        if (($event['livemode'] ?? null) !== PaymentEnvironment::isLive($this->environment)) { throw new Problem(400, $this->environment . '_event_required'); }
         if (!in_array($event['type'] ?? '', self::EVENTS, true)) { return; }
         $target = ($this->identify)($event);
         if ($target === null) { return; }

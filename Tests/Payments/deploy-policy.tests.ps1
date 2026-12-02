@@ -7,6 +7,7 @@ foreach ($name in @('Test-EggORemotePath', 'Quote-EggOSftp')) {
     Invoke-Expression $definition.Extent.Text
 }
 $checks = 0
+$AllowGameConfiguration = $false
 foreach ($case in @(
     @{ Path = 'payment-services/eggo'; Allowed = $true },
     @{ Path = 'payment-services/eggo/vendor/V0/zero0.php'; Allowed = $true },

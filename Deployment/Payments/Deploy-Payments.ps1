@@ -4,7 +4,8 @@ param(
     [ValidateSet('Plan', 'Check', 'Upload')][string]$Mode = 'Plan',
     [string]$ConfigPath = "$PSScriptRoot/deploy.local.json",
     [string]$PackageDirectory,
-    [string]$FileZillaSettings = "$env:APPDATA/FileZilla/recentservers.xml"
+    [string]$FileZillaSettings = "$env:APPDATA/FileZilla/recentservers.xml",
+    [switch]$AllowGameConfiguration
 )
 
 Set-StrictMode -Version Latest
@@ -47,6 +48,7 @@ function Quote-EggOSftp([string]$Value) {
 function Test-EggORemotePath([string]$Path, [switch]$AllowParent) {
     if ($Path -match '[\r\n"\x00]' -or $Path -match '(^|/)\.\.(/|$)' -or $Path.StartsWith('/')) { return $false }
     if ($AllowParent -and $Path -ceq 'payment-services') { return $true }
+    if ($AllowGameConfiguration -and $Path -cin @('www/EggO/build-config.js', 'www/EggO/payments.js')) { return $true }
     return $Path -ceq $paymentSettings.PrivateRoot -or $Path.StartsWith($paymentSettings.PrivateRoot + '/', [StringComparison]::Ordinal) -or
         $Path -ceq $paymentSettings.PublicRoot -or $Path.StartsWith($paymentSettings.PublicRoot + '/', [StringComparison]::Ordinal)
 }

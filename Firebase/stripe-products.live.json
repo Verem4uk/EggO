@@ -1,0 +1,28 @@
+{
+  "schemaVersion": 1,
+  "environment": "live",
+  "currency": "pln",
+  "offers": {
+    "level_24h": {
+      "productId": "prod_VhwOnqYSGTN16q",
+      "amountMinor": 1000,
+      "checkoutMode": "payment",
+      "accessDurationHours": 24,
+      "allowedLevels": [3, 4, 5, 6, 7]
+    },
+    "subscription": {
+      "productId": "prod_VhwIbtzRtCi6l0",
+      "amountMinor": 5000,
+      "checkoutMode": "subscription",
+      "recurringInterval": "month",
+      "recurringIntervalCount": 1
+    },
+    "annual": {
+      "productId": "prod_V4WT32Fm4Ivbhf",
+      "amountMinor": 50000,
+      "checkoutMode": "subscription",
+      "recurringInterval": "year",
+      "recurringIntervalCount": 1
+    }
+  }
+}

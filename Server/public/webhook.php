@@ -14,7 +14,7 @@ try {
     $app = $bootstrap('webhook');
     $body = file_get_contents('php://input', false, null, 0, 1048577);
     $event = \EggO\Payments\Webhook::verify($body === false ? '' : $body,
-        $_SERVER['HTTP_STRIPE_SIGNATURE'] ?? '', $app['config']['stripeWebhookSecret'] ?? '');
+        $_SERVER['HTTP_STRIPE_SIGNATURE'] ?? '', $app['config']['stripeWebhookSecret'] ?? '', $app['environment']);
     $app['webhook']->handle($event);
     echo '{"received":true}';
 } catch (\EggO\Payments\Problem $failure) {

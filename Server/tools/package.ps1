@@ -13,6 +13,9 @@ foreach ($paymentName in @('src', 'vendor', '.htaccess', 'bootstrap.php', 'confi
     Copy-Item -LiteralPath (Join-Path $paymentServerRoot ('private/' + $paymentName)) -Destination $paymentPrivate -Recurse
 }
 Copy-Item -LiteralPath (Join-Path $paymentRepositoryRoot 'Firebase/stripe-products.sandbox.json') -Destination $paymentPrivate
+if (Test-Path -LiteralPath (Join-Path $paymentRepositoryRoot 'Firebase/stripe-products.live.json')) {
+    Copy-Item -LiteralPath (Join-Path $paymentRepositoryRoot 'Firebase/stripe-products.live.json') -Destination $paymentPrivate
+}
 Get-ChildItem -LiteralPath (Join-Path $paymentServerRoot 'public') -Force | ForEach-Object {
     Copy-Item -LiteralPath $_.FullName -Destination $paymentPublic -Recurse
 }

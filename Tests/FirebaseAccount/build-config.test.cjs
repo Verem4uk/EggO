@@ -5,7 +5,7 @@ const path = require('node:path');
 const vm = require('node:vm');
 const root = path.join(__dirname, '../../Assets/WebGLTemplates/EggOAccount');
 
-test('the actual WebGL template enables sandbox payments before account and analytics initialization', () => {
+test('the actual WebGL template loads payment mode before account and analytics initialization', () => {
   const html = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
   const scripts = [...html.matchAll(/<script\s+src="([^"]+)"/g)].map(match => match[1]);
   const configIndex = scripts.indexOf('build-config.js');
@@ -18,7 +18,7 @@ test('the actual WebGL template enables sandbox payments before account and anal
   for (const file of scripts.filter(file => !file.startsWith('https://'))) assert.ok(fs.existsSync(path.join(root, file)), file);
 });
 
-test('the shipped preset uses sandbox profiles and never sends analytics into production', () => {
+test('the production preset uses live profiles and tags analytics with the same mode', () => {
   let network = 0, selectedCollection;
   const context = {
     console, URL, location: { href:'https://verlema.life/EggO/',hostname:'verlema.life',origin:'https://verlema.life',pathname:'/EggO/' },
@@ -31,8 +31,8 @@ test('the shipped preset uses sandbox profiles and never sends analytics into pr
     vm.runInNewContext(fs.readFileSync(path.join(root, file), 'utf8'), context, { filename:file });
   }
   assert.equal(context.EGGO_PAYMENTS_CONFIG.enabled, true);
-  assert.equal(context.EGGO_PAYMENTS_CONFIG.environment, 'sandbox');
-  assert.equal(context.EGGO_ANALYTICS_CONFIG.environment, 'sandbox');
+  assert.equal(context.EGGO_PAYMENTS_CONFIG.environment, 'live');
+  assert.equal(context.EGGO_ANALYTICS_CONFIG.environment, 'live');
   assert.equal(context.EGGO_ANALYTICS_CONFIG.requireConsent, false);
   assert.equal(context.EggoAnalytics.getConsent(), 'granted');
   const backend = context.EggoFirebaseBackend.createBackend({ firestore: { FieldValue: {} } }, {
@@ -41,9 +41,9 @@ test('the shipped preset uses sandbox profiles and never sends analytics into pr
     } })
   }, context.EGGO_PAYMENTS_CONFIG);
   backend.watchProgress('test-user', () => {}, () => {});
-  assert.equal(selectedCollection, 'eggoSandboxUsers');
+  assert.equal(selectedCollection, 'eggoUsers');
   context.EggoAnalytics.setLanguage(2);
   context.EggoAnalytics.track('game_loaded');
-  assert.equal(context.EggoAnalytics.getDebugEvents().at(-1).params.app_environment, 'sandbox');
+  assert.equal(context.EggoAnalytics.getDebugEvents().at(-1).params.app_environment, 'live');
   assert.equal(network, 0);
 });

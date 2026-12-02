@@ -7,7 +7,7 @@ final class CheckoutStatus
 {
     public function __construct(private readonly JsonFiles $files, private readonly PaymentLedger $ledger,
         private readonly \Closure $retrieve, private readonly \Closure $expire,
-        private readonly \Closure $snapshot) {}
+        private readonly \Closure $snapshot, private readonly string $environment = 'sandbox') {PaymentEnvironment::check($environment);}
 
     public function read(string $uid, array $input): array
     {
@@ -18,7 +18,7 @@ final class CheckoutStatus
         if ($orderId !== '' && (!is_string($orderId) || !preg_match('/^[a-f0-9]{64}$/D', $orderId))) {
             throw new Problem(422, 'invalid_return_request');
         }
-        if ($sessionId !== '' && (!is_string($sessionId) || !preg_match('/^cs_test_[A-Za-z0-9_]{1,240}$/D', $sessionId))) {
+        if ($sessionId !== '' && (!is_string($sessionId) || !preg_match('/^cs_' . ($this->environment === 'live' ? 'live' : 'test') . '_[A-Za-z0-9_]{1,240}$/D', $sessionId))) {
             throw new Problem(422, 'invalid_return_request');
         }
         // Compatibility with sessions created before order IDs were added to return URLs.
@@ -37,7 +37,7 @@ final class CheckoutStatus
         $expectedId = $order['response']['checkoutSessionId'];
         if ($sessionId !== '' && $sessionId !== $expectedId) { throw new Problem(404, 'checkout_not_found'); }
         $session ??= ($this->retrieve)($expectedId);
-        if (($session['id'] ?? '') !== $expectedId || ($session['livemode'] ?? null) !== false ||
+        if (($session['id'] ?? '') !== $expectedId || ($session['livemode'] ?? null) !== PaymentEnvironment::isLive($this->environment) ||
             ($session['metadata']['firebase_uid'] ?? '') !== $uid ||
             ($session['metadata']['order_id'] ?? '') !== $orderId ||
             ($session['customer'] ?? '') !== $order['parameters']['customer']) {
@@ -48,7 +48,7 @@ final class CheckoutStatus
             try { $session = ($this->expire)($expectedId); }
             catch (\Stripe\Exception\InvalidRequestException) { $session = ($this->retrieve)($expectedId); }
         }
-        $result = ['environment' => 'sandbox', 'sessionId' => $expectedId, 'offer' => $order['offer'], 'level' => $order['level'],
+        $result = ['environment' => $this->environment, 'sessionId' => $expectedId, 'offer' => $order['offer'], 'level' => $order['level'],
             'locale' => $order['locale'], 'state' => 'pending'];
         if (($session['status'] ?? '') === 'expired') {
             $this->files->locked('checkout-' . $orderId, function () use ($orderId): void {

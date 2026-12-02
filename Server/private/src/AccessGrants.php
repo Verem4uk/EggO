@@ -5,12 +5,13 @@ namespace EggO\Payments;
 /** Rebuild access from independently revocable purchases. Times are Unix seconds. */
 final class AccessGrants
 {
-    public static function aggregate(array $purchases): array
+    public static function aggregate(array $purchases, string $environment = 'sandbox'): array
     {
-        $access = ['environment' => 'sandbox', 'permanent' => false, 'subscriptionExpiresAt' => 0,
+        PaymentEnvironment::check($environment);
+        $access = ['environment' => $environment, 'permanent' => false, 'subscriptionExpiresAt' => 0,
             'levelExpiresAt' => array_fill_keys(range(3, 7), 0)];
         foreach ($purchases as $purchase) {
-            if (($purchase['environment'] ?? '') !== 'sandbox' || ($purchase['revoked'] ?? true)) { continue; }
+            if (($purchase['environment'] ?? '') !== $environment || ($purchase['revoked'] ?? true)) { continue; }
             if ($purchase['offer'] === 'permanent') { $access['permanent'] = true; }
             elseif (in_array($purchase['offer'], ['subscription', 'annual'], true)) {
                 $access['subscriptionExpiresAt'] = max($access['subscriptionExpiresAt'], $purchase['expiresAt']);

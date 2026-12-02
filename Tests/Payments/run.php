@@ -37,8 +37,9 @@ final class FakeStripe implements StripeGateway {
         $offers = array_values(array_filter($this->catalogue['offers'], fn($offer) => $offer['productId'] === $id));
         $expected = $offers[0];
         $recurring = $expected['checkoutMode'] === 'subscription';
-        $product = ['id' => $id, 'active' => true, 'livemode' => false, 'default_price' => [
-            'id' => 'price_test_' . $id, 'product' => $id, 'active' => true, 'livemode' => false,
+        $live = $this->catalogue['environment'] === 'live';
+        $product = ['id' => $id, 'active' => true, 'livemode' => $live, 'default_price' => [
+            'id' => 'price_test_' . $id, 'product' => $id, 'active' => true, 'livemode' => $live,
             'currency' => 'pln', 'unit_amount' => $expected['amountMinor'], 'billing_scheme' => 'per_unit',
             'type' => $recurring ? 'recurring' : 'one_time',
             'recurring' => $recurring ? ['interval' => $expected['recurringInterval'], 'interval_count' => 1, 'usage_type' => 'licensed'] : null,
@@ -52,7 +53,8 @@ final class FakeStripe implements StripeGateway {
     public function createSession(array $parameters, string $idempotencyKey): array {
         $this->sessions[] = compact('parameters', 'idempotencyKey');
         if ($this->loseNextResponse) { $this->loseNextResponse = false; throw new RuntimeException('Simulated lost response'); }
-        return ['id' => 'cs_test_' . count($this->sessions), 'livemode' => false,
+        $live = $this->catalogue['environment'] === 'live';
+        return ['id' => ($live ? 'cs_live_' : 'cs_test_') . count($this->sessions), 'livemode' => $live,
             'url' => 'https://checkout.stripe.com/c/pay/test', 'expires_at' => $parameters['expires_at']];
     }
 }

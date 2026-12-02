@@ -6,9 +6,11 @@ namespace EggO\Payments;
 final class FirestoreLedger implements PaymentLedger
 {
     private readonly string $documents;
-    public function __construct(string $project, private readonly GoogleAccessToken $token)
+    public function __construct(string $project, private readonly GoogleAccessToken $token,
+        private readonly string $environment = 'sandbox')
     {
         if (!preg_match('/^[a-z][a-z0-9-]{4,62}$/D', $project)) { throw new Problem(503, 'invalid_project'); }
+        PaymentEnvironment::check($environment);
         $this->documents = 'projects/' . $project . '/databases/(default)/documents';
     }
     private function user(string $uid): string
@@ -16,7 +18,7 @@ final class FirestoreLedger implements PaymentLedger
         if ($uid === '' || strlen($uid) > 128 || str_contains($uid, '/') || $uid === '.' || $uid === '..') {
             throw new Problem(401, 'invalid_identity');
         }
-        return $this->documents . '/eggoSandboxUsers/' . $uid;
+        return $this->documents . '/' . PaymentEnvironment::users($this->environment) . '/' . $uid;
     }
     private function call(string $method, string $path, ?array $body = null, bool $missing = false): ?array
     {
@@ -76,12 +78,13 @@ final class FirestoreLedger implements PaymentLedger
     public function access(string $uid): array
     {
         $doc = $this->call('GET', $this->user($uid) . '/entitlements/current', missing: true);
-        return $doc ? self::values($doc['fields'] ?? []) : AccessGrants::aggregate([]);
+        return $doc ? self::values($doc['fields'] ?? []) : AccessGrants::aggregate([], $this->environment);
     }
     public function apply(string $eventId, string $uid, string $purchaseId, array $purchase): void
     {
         $user = $this->user($uid);
-        $event = $this->documents . '/eggoSandboxEvents/' . hash('sha256', $eventId);
+        if (($purchase['environment'] ?? '') !== $this->environment) throw new Problem(422, 'purchase_environment_mismatch');
+        $event = $this->documents . '/' . PaymentEnvironment::events($this->environment) . '/' . hash('sha256', $eventId);
         $accessPath = $user . '/entitlements/current';
         $purchasePath = $user . '/purchases/' . hash('sha256', $purchaseId);
         for ($attempt = 0; $attempt < 5; $attempt++) {
@@ -96,7 +99,7 @@ final class FirestoreLedger implements PaymentLedger
                 if (isset($row['document'])) { $purchases[$row['document']['name']] = self::values($row['document']['fields'] ?? []); }
             }
             $purchases[$purchasePath] = $purchase;
-            $access = AccessGrants::aggregate($purchases);
+            $access = AccessGrants::aggregate($purchases, $this->environment);
             // Operator access is independent of payment/refund history. Clients
             // cannot write entitlements; cycle resets never touch this document.
             if (($previous['fields']['manualPermanent']['booleanValue'] ?? false) === true) {
@@ -115,7 +118,7 @@ final class FirestoreLedger implements PaymentLedger
                     'currentDocument' => $previous ? ['updateTime' => $previous['updateTime']] : ['exists' => false]],
                 ['update' => ['name' => $purchasePath, 'fields' => self::fields($purchase)]],
                 ['update' => ['name' => $event, 'fields' => self::fields(['eventId' => $eventId, 'uid' => $uid,
-                    'environment' => 'sandbox', 'processedAt' => time()])], 'currentDocument' => ['exists' => false]],
+                    'environment' => $this->environment, 'processedAt' => time()])], 'currentDocument' => ['exists' => false]],
             ];
             try { $this->call('POST', $this->documents . ':commit', ['writes' => $writes]); return; }
             catch (Problem $error) { if ($error->reason !== 'ledger_conflict') { throw $error; } }

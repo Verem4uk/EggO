@@ -48,7 +48,7 @@ public sealed class SandboxBuildPreflight : IPreprocessBuildWithReport, IPostpro
         Debug.Log("PASS: EggO hosting headers copied to the finished WebGL output. No upload performed.");
     }
 
-    [MenuItem("Tools/EggO/Check sandbox build")]
+    [MenuItem("Tools/EggO/Check WebGL build")]
     public static void Validate()
     {
         Require(BuildPipeline.IsBuildTargetSupported(BuildTargetGroup.WebGL, BuildTarget.WebGL), "Install Unity WebGL Build Support.");
@@ -68,8 +68,9 @@ public sealed class SandboxBuildPreflight : IPreprocessBuildWithReport, IPostpro
         foreach (string consumer in new[] { "analytics-config.js", "analytics.js", "firebase-backend.js", "account-ui.js", "payments.js", "checkout-return.js" })
             Require(Array.IndexOf(scripts, consumer) > configIndex, "Load build-config.js before " + consumer);
         var config = File.ReadAllText(root + "build-config.js");
-        Require(Regex.Matches(config, "environment:\\s*\"sandbox\"").Count == 2 && !config.Contains("\"live\""), "This build must use sandbox for payments and analytics.");
-        Require(Regex.Matches(config, "enabled:\\s*true").Count == 2 && config.Contains("requireConsent: false"), "Enable sandbox purchases and default-on test analytics.");
+        var environments = Regex.Matches(config, "environment:\\s*\"(sandbox|live)\"").Cast<Match>().Select(match => match.Groups[1].Value).ToArray();
+        Require(environments.Length == 2 && environments.Distinct().Count() == 1, "Payments and analytics must use the same explicit sandbox/live environment.");
+        Require(Regex.Matches(config, "enabled:\\s*true").Count == 2 && config.Contains("requireConsent: false"), "Enable purchases and default-on analytics.");
         Require(File.Exists(AccountCharacterSource), "Missing registration character source: " + AccountCharacterSource);
         Require(File.Exists("Assets/Graphics/Elements/RESTART CYCLE BUTTON.png"), "Missing cycle restart icon.");
         Require(File.Exists("Assets/Graphics/EggOCharacter/level7.png"), "Missing cycle completion character.");

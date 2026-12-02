@@ -76,6 +76,7 @@ crashlytics-build.properties
 /Server/dist/
 /Server/private/vendor/
 /Server/private/config.php
+/Server/private/config.live.php
 /Server/private/analytics-config.php
 /Server/private/var/
 /Server/private/*service-account*.json
